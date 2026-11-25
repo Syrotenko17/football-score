@@ -25,6 +25,19 @@
   .chip small { display: block; font-size: 11px; font-weight: 600; opacity: .7; letter-spacing: .5px; }
   #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 8px; padding: 12px 14px; pointer-events: none; }
   #hud .mid { margin-left: auto; }
+  #pauseBtn {
+    pointer-events: auto; width: 48px; height: 48px; border-radius: 14px; flex: none;
+    background: rgba(18, 22, 28, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  #pauseBtn i { width: 5px; height: 18px; border-radius: 2px; background: #fff; display: block; }
+  #pauseBtn:active { transform: scale(.94); }
+  #pause { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(10,14,20,.45); }
+  #pause .title { text-align: center; font-size: 30px; font-weight: 900; letter-spacing: 1px; margin-bottom: 4px; }
+  #countdown {
+    position: fixed; left: 0; right: 0; top: 38%; text-align: center; font-size: 96px; font-weight: 900;
+    text-shadow: 0 6px 24px rgba(0,0,0,.5); pointer-events: none;
+  }
   #pop {
     position: fixed; left: 50%; top: 52%; transform: translate(-50%, 0); font-weight: 900; font-size: 22px;
     text-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; opacity: 0;
@@ -84,6 +97,23 @@
   <div class="chip"><small>ОЧКИ</small><span id="score">0</span></div>
   <div class="chip mid"><small>МОНЕТЫ</small><span id="runCoins">0</span></div>
   <div class="chip" style="text-align:right"><small>КМ/Ч</small><span id="kmh">0</span></div>
+  <button id="pauseBtn" aria-label="Пауза"><i></i><i></i></button>
+</div>
+<div id="countdown" class="hidden">3</div>
+
+<div id="pause" class="hidden">
+  <div class="panel">
+    <div class="title">ПАУЗА</div>
+    <div class="row">
+      <div class="stat"><small>ОЧКИ</small><b id="pauseScore">0</b></div>
+      <div class="stat"><small>МОНЕТЫ</small><b id="pauseCoins">0</b></div>
+    </div>
+    <button class="btn-main" id="resume">ПРОДОЛЖИТЬ</button>
+    <div class="row">
+      <button class="btn-sec" id="restart">↻ Заново</button>
+      <button class="btn-sec" id="pauseMenu">Главное меню</button>
+    </div>
+  </div>
 </div>
 <div id="pop"></div>
 
@@ -451,13 +481,33 @@ function spawnRow() {
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
 function toMenu() {
   reset(); state = 'menu'; refreshMenu();
-  show('menu', true); show('over', false); show('hud', false);
+  show('menu', true); show('over', false); show('hud', false); show('pause', false); show('countdown', false);
 }
 function start() {
   reset(); state = 'play';
-  show('menu', false); show('over', false); show('hud', true);
+  show('menu', false); show('over', false); show('hud', true); show('pause', false); show('countdown', false);
   $('score').textContent = 0; $('runCoins').textContent = 0;
 }
+// ---------- пауза ----------
+let countdown = 0;
+function pause() {
+  if (state !== 'play' && state !== 'countdown') return;
+  state = 'pause'; dragging = false;
+  $('pauseScore').textContent = (Math.floor(dist) + bonus).toLocaleString('ru-RU');
+  $('pauseCoins').textContent = runCoins;
+  show('pause', true); show('countdown', false); haptic('light');
+}
+function resume() { // после паузы — отсчёт 3-2-1, чтобы успеть приготовиться
+  if (state !== 'pause') return;
+  state = 'countdown'; countdown = 3; show('pause', false); show('countdown', true);
+  $('countdown').textContent = 3;
+}
+$('pauseBtn').onclick = pause; $('resume').onclick = resume;
+$('restart').onclick = start; $('pauseMenu').onclick = toMenu;
+// автопауза, если свернули Telegram или переключились на другое приложение
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+if (tg && tg.onEvent) tg.onEvent('deactivated', pause);
+window.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'p' || e.key === 'з') state === 'pause' ? resume() : pause(); });
 $('play').onclick = start; $('again').onclick = start; $('toMenu').onclick = toMenu;
 
 let popTimer;
@@ -503,6 +553,14 @@ window.addEventListener('keyup', e => keys[e.key] = false);
 
 // ================= Обновление =================
 function update(dt) {
+  if (state === 'pause') { syncScene(0); return; }
+  if (state === 'countdown') {
+    const before = Math.ceil(countdown);
+    countdown -= dt;
+    if (Math.ceil(countdown) !== before && countdown > 0) { $('countdown').textContent = Math.ceil(countdown); haptic('light'); }
+    if (countdown <= 0) { state = 'play'; show('countdown', false); }
+    syncScene(0); return;
+  }
   const moveSpeed = state === 'play' ? speed : state === 'menu' ? 9 : Math.max(0, speed *= 0.95);
   scroll += moveSpeed * dt;
 
@@ -616,7 +674,7 @@ renderer.setAnimationLoop(now => {
 
 // доступ для автотестов
 const G = window.G = {
-  start, toMenu, update, render: () => renderer.render(scene, camera),
+  start, toMenu, update, pause, resume, render: () => renderer.render(scene, camera),
   get state() { return state; }, get cars() { return cars; }, get player() { return player; },
   get dist() { return dist; }, get speed() { return speed; }, get prevFree() { return prevFree; }, save,
 };
