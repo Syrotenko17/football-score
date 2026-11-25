@@ -83,6 +83,7 @@ let best = +localStorage.getItem(BEST_KEY) || 0;
 document.getElementById('best0').textContent = best;
 
 const CAR_COLORS = ['#e53935', '#1e88e5', '#8e24aa', '#fb8c00', '#00acc1', '#f4f4f4', '#43a047', '#3949ab'];
+let pathLane = 1;
 let state = 'menu', player, cars, coins, particles, pops, speed, dist, coinCount, bonus, scroll, spawnGap, coinGap, shake;
 
 function reset() {
@@ -90,6 +91,7 @@ function reset() {
   player = { x: road.x + road.w / 2, y: H * 0.78, w: cw, h: cw * 1.8, tx: road.x + road.w / 2, tilt: 0 };
   cars = []; coins = []; particles = []; pops = [];
   speed = 520; dist = 0; coinCount = 0; bonus = 0; scroll = 0; spawnGap = 300; coinGap = 500; shake = 0;
+  pathLane = Math.random() * LANES | 0;
 }
 reset();
 
@@ -107,21 +109,27 @@ window.addEventListener('keyup', e => keys[e.key] = false);
 
 // ---------- спавн ----------
 function laneX(i) { return road.x + laneW * (i + 0.5); }
+// Гарантированный проезд: "безопасная полоса" pathLane смещается максимум на 1 полосу за ряд,
+// и в каждом новом ряду свободны и старая, и новая безопасные полосы.
+// Все машины едут с одной относительной скоростью, поэтому ряды не догоняют друг друга.
 function spawnTraffic() {
-  const n = Math.random() < Math.min(0.15 + dist / 8000, 0.55) ? 2 : 1;
-  const lanes = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, n);
+  const prev = pathLane;
+  pathLane = Math.max(0, Math.min(LANES - 1, prev + (Math.random() * 3 | 0) - 1));
+  const free = new Set([prev, pathLane]);
+  const candidates = [0, 1, 2, 3].filter(l => !free.has(l)).sort(() => Math.random() - 0.5);
+  const n = Math.min(candidates.length, Math.random() < Math.min(0.25 + dist / 10000, 0.7) ? 2 : 1);
   const cw = laneW * 0.62;
-  for (const l of lanes) {
+  for (const l of candidates.slice(0, n)) {
     const truck = Math.random() < 0.2;
     cars.push({
       x: laneX(l), y: -cw * 3, w: truck ? cw * 1.05 : cw, h: truck ? cw * 2.9 : cw * 1.8,
-      v: speed * (0.35 + Math.random() * 0.2), color: CAR_COLORS[Math.random() * CAR_COLORS.length | 0],
+      v: speed * 0.45, color: CAR_COLORS[Math.random() * CAR_COLORS.length | 0],
       truck, passed: false,
     });
   }
 }
 function spawnCoins() {
-  const l = Math.random() * LANES | 0, n = 3 + (Math.random() * 3 | 0);
+  const l = pathLane, n = 3 + (Math.random() * 3 | 0);
   for (let i = 0; i < n; i++) coins.push({ x: laneX(l), y: -40 - i * 55, r: laneW * 0.16, spin: Math.random() * 6 });
 }
 
@@ -177,8 +185,10 @@ function update(dt) {
   player.x += dx * Math.min(1, dt * 14);
   player.tilt = Math.max(-0.25, Math.min(0.25, dx * 0.01));
 
-  spawnGap -= speed * dt;
-  if (spawnGap <= 0) { spawnTraffic(); spawnGap = Math.max(170, 340 - dist / 120) + Math.random() * 120; }
+  // расстояние между рядами меряем в относительной скорости трафика, чтобы промежуток на экране
+  // был не меньше длины грузовика + места на перестроение
+  spawnGap -= speed * 0.55 * dt;
+  if (spawnGap <= 0) { spawnTraffic(); spawnGap = laneW * 0.62 * 2.9 + Math.max(180, 290 - dist / 200) + Math.random() * 100; }
   coinGap -= speed * dt;
   if (coinGap <= 0) { spawnCoins(); coinGap = 600 + Math.random() * 500; }
 
