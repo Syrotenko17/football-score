@@ -3,137 +3,208 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Трасса</title>
+<title>Неон Трасса</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #2f8f46; overflow: hidden; touch-action: none; }
+  html, body { margin: 0; height: 100%; background: #0d0221; overflow: hidden; touch-action: none; }
   body { font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: #fff; user-select: none; }
   canvas { display: block; width: 100vw; height: 100vh; }
   #hud {
-    position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
-    padding: 14px 16px; font-weight: 800; font-size: 20px; pointer-events: none;
-    text-shadow: 0 2px 4px rgba(0,0,0,.5); font-variant-numeric: tabular-nums;
+    position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 16px; font-weight: 900; font-size: 22px; pointer-events: none; font-variant-numeric: tabular-nums;
   }
+  #hud span { text-shadow: 0 0 10px #ff2975, 0 0 2px #fff; }
+  #hud #coins { text-shadow: 0 0 10px #ffd319, 0 0 2px #fff; }
   .overlay {
     position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(10, 16, 28, .72); text-align: center; padding: 24px; gap: 8px;
+    background: linear-gradient(rgba(13,2,33,.55), rgba(13,2,33,.85)); text-align: center; padding: 24px; gap: 8px;
   }
   .overlay.hidden { display: none; }
-  h1 { font-size: 44px; margin: 0; letter-spacing: 1px; }
-  .sub { color: #c9d4e3; font-size: 16px; margin: 0 0 10px; }
-  .big { font-size: 56px; font-weight: 900; margin: 0; }
-  .stats { color: #c9d4e3; font-size: 17px; margin: 0 0 14px; line-height: 1.6; }
-  .new { color: #ffd54a; font-weight: 800; }
-  button.go {
-    background: #ffcc00; color: #1b1b1b; border: none; border-radius: 16px; padding: 16px 44px;
-    font-size: 22px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 0 #c79c00;
+  h1 {
+    font-size: 46px; margin: 0; font-style: italic; font-weight: 900; letter-spacing: 2px; line-height: 1;
+    color: #fff; text-shadow: 0 0 8px #ff2975, 0 0 22px #ff2975, 0 0 40px #8c1eff;
   }
-  button.go:active { transform: translateY(4px); box-shadow: 0 2px 0 #c79c00; }
+  h1 small { display: block; font-size: 28px; color: #2de2e6; text-shadow: 0 0 10px #2de2e6, 0 0 26px #2de2e6; }
+  .sub { color: #e0c8ff; font-size: 16px; margin: 6px 0 10px; }
+  .big { font-size: 64px; font-weight: 900; margin: 0; text-shadow: 0 0 14px #ff2975, 0 0 30px #8c1eff; }
+  .stats { color: #e0c8ff; font-size: 17px; margin: 0 0 16px; line-height: 1.6; }
+  .new { color: #ffd319; font-weight: 800; text-shadow: 0 0 10px #ffd319; }
+  button.go {
+    background: linear-gradient(90deg, #ff2975, #8c1eff); color: #fff; border: 2px solid #ffb3d0; border-radius: 40px;
+    padding: 16px 48px; font-size: 22px; font-weight: 900; letter-spacing: 1px; cursor: pointer;
+    box-shadow: 0 0 18px #ff2975, 0 0 40px rgba(140, 30, 255, .6);
+  }
+  button.go:active { transform: scale(.96); }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><span id="dist">0 м</span><span id="coins">🪙 0</span></div>
+<div id="hud"><span id="dist">0 м</span><span id="coins">◆ 0</span></div>
 
 <div id="start" class="overlay">
-  <h1>🏁 ТРАССА</h1>
-  <p class="sub" id="hello">Веди пальцем влево-вправо и объезжай машины</p>
-  <p class="stats">Монеты: +50 · Впритирку: +25<br>Рекорд: <b id="best0">0</b> м</p>
+  <h1>НЕОН<small>ТРАССА</small></h1>
+  <p class="sub" id="hello">Веди пальцем влево-вправо и обгоняй трафик</p>
+  <p class="stats">◆ Кристалл: +50 · Впритирку: +25<br>Рекорд: <b id="best0">0</b></p>
   <button class="go" id="play">ПОЕХАЛИ</button>
 </div>
 
 <div id="over" class="overlay hidden">
-  <p class="sub">Авария!</p>
+  <p class="sub">АВАРИЯ</p>
   <p class="big" id="final">0</p>
   <p class="stats" id="summary"></p>
   <button class="go" id="again">ЕЩЁ РАЗ</button>
 </div>
 
 <script>
+// ================= Telegram =================
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
   tg.ready(); tg.expand();
   if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
   const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
   if (u && u.first_name) document.getElementById('hello').textContent =
-    u.first_name + ', веди пальцем влево-вправо и объезжай машины';
+    u.first_name + ', веди пальцем влево-вправо и обгоняй трафик';
 }
-const haptic = (kind) => {
+const haptic = kind => {
   const h = tg && tg.HapticFeedback; if (!h) return;
   if (kind === 'crash') h.notificationOccurred('error'); else h.impactOccurred(kind);
 };
 
+// ================= Экран и проекция =================
+// Мир: x — поперёк дороги (полоса = 1, дорога от -2 до 2), z — вперёд от игрока, высота — в тех же единицах.
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-let W, H, DPR, road, laneW;
-const LANES = 4;
+const CAMZ = -6, ZFAR = 80, ZSPAWN = 72, LANES = 4;
+let W, H, DPR, HOR, FX, FY, camX = 0, bg;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const rw = Math.min(W * 0.86, 440);
-  road = { x: (W - rw) / 2, w: rw };
-  laneW = rw / LANES;
+  HOR = H * 0.42;
+  FX = Math.min(W, H * 0.62) * 0.85 * -CAMZ / 4;  // дорога ≈ 85% ширины экрана у машины игрока
+  FY = (H * 0.82 - HOR) * -CAMZ;                  // машина игрока стоит на 82% высоты экрана
+  bg = makeBackground();
+}
+function P(x, z) {
+  const s = 1 / (z - CAMZ);
+  return { x: W / 2 + (x - camX) * FX * s, y: HOR + FY * s, s };
+}
+
+// Статичный фон: небо, солнце в полоску, силуэт города — рисуется один раз
+function makeBackground() {
+  const c = document.createElement('canvas'); c.width = W * DPR; c.height = Math.ceil(HOR + 2) * DPR;
+  const g = c.getContext('2d'); g.scale(DPR, DPR);
+  const sky = g.createLinearGradient(0, 0, 0, HOR);
+  sky.addColorStop(0, '#0d0221'); sky.addColorStop(0.55, '#2b0b4f'); sky.addColorStop(1, '#6b1a6e');
+  g.fillStyle = sky; g.fillRect(0, 0, W, HOR + 2);
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = `rgba(255,255,255,${Math.random() * 0.7 + 0.2})`;
+    g.fillRect(Math.random() * W, Math.random() * HOR * 0.6, 1.5, 1.5);
+  }
+  // солнце
+  const R = Math.min(W, H) * 0.24, sx = W / 2, sy = HOR - R * 0.35;
+  const sun = document.createElement('canvas'); sun.width = sun.height = Math.ceil(R * 2 + 4) * DPR;
+  const s = sun.getContext('2d'); s.scale(DPR, DPR);
+  const sg = s.createLinearGradient(0, 0, 0, R * 2);
+  sg.addColorStop(0, '#ffd319'); sg.addColorStop(0.5, '#ff901f'); sg.addColorStop(1, '#ff2975');
+  s.fillStyle = sg; s.beginPath(); s.arc(R + 2, R + 2, R, 0, Math.PI * 2); s.fill();
+  s.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 7; i++) { const y = R * 1.0 + i * R * 0.15; s.fillRect(0, y, R * 2 + 4, 2 + i * 1.6); }
+  g.save(); g.shadowColor = '#ff2975'; g.shadowBlur = 40;
+  g.drawImage(sun, sx - R - 2, sy - R - 2, R * 2 + 4, R * 2 + 4); g.restore();
+  // город
+  let x = 0;
+  while (x < W) {
+    const bw = 14 + Math.random() * 36, bh = HOR * (0.06 + Math.random() * 0.16);
+    g.fillStyle = '#16052e'; g.fillRect(x, HOR - bh, bw, bh + 2);
+    g.fillStyle = 'rgba(45, 226, 230, .55)';
+    for (let wy = HOR - bh + 5; wy < HOR - 4; wy += 7)
+      for (let wx = x + 3; wx < x + bw - 3; wx += 6) if (Math.random() < 0.18) g.fillRect(wx, wy, 2, 3);
+    x += bw + 2;
+  }
+  g.fillStyle = '#ff2975'; g.fillRect(0, HOR - 1, W, 2);
+  return c;
 }
 window.addEventListener('resize', resize); resize();
 
-const BEST_KEY = 'trassa-best';
+// ================= Состояние =================
+const BEST_KEY = 'neon-trassa-best';
 let best = +localStorage.getItem(BEST_KEY) || 0;
 document.getElementById('best0').textContent = best;
 
-const CAR_COLORS = ['#e53935', '#1e88e5', '#8e24aa', '#fb8c00', '#00acc1', '#f4f4f4', '#43a047', '#3949ab'];
-let pathLane = 1;
-let state = 'menu', player, cars, coins, particles, pops, speed, dist, coinCount, bonus, scroll, spawnGap, coinGap, shake;
+const CAR_COLORS = [
+  ['#3a1c71', '#5b2ca0'], ['#0b3d5c', '#16618f'], ['#5c0b3d', '#8f1660'],
+  ['#3d3d3d', '#5e5e5e'], ['#0b5c4a', '#16907a'], ['#5c3a0b', '#905b16'],
+];
+let state = 'menu', player, cars, coins, particles, pops, speed, dist, coinCount, bonus, scroll, spawnGap, shake, prevFree;
 
 function reset() {
-  const cw = laneW * 0.62;
-  player = { x: road.x + road.w / 2, y: H * 0.78, w: cw, h: cw * 1.8, tx: road.x + road.w / 2, tilt: 0 };
+  player = { x: 0, tx: 0, w: 0.62, len: 1.5, tilt: 0 };
   cars = []; coins = []; particles = []; pops = [];
-  speed = 520; dist = 0; coinCount = 0; bonus = 0; scroll = 0; spawnGap = 300; coinGap = 500; shake = 0;
-  pathLane = Math.random() * LANES | 0;
+  speed = 16; dist = 0; coinCount = 0; bonus = 0; spawnGap = 6; shake = 0;
+  prevFree = [0, 1, 2, 3];
+  scroll = scroll || 0;
 }
 reset();
 
-// ---------- управление ----------
+// ================= Управление =================
 let dragging = false, lastX = 0;
 cv.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
 window.addEventListener('pointermove', e => {
   if (!dragging || state !== 'play') return;
-  player.tx += (e.clientX - lastX) * 1.25; lastX = e.clientX;
+  player.tx += (e.clientX - lastX) / (FX / -CAMZ) * 1.25; lastX = e.clientX;
 });
 window.addEventListener('pointerup', () => dragging = false);
+window.addEventListener('pointercancel', () => dragging = false);
 const keys = {};
 window.addEventListener('keydown', e => keys[e.key] = true);
 window.addEventListener('keyup', e => keys[e.key] = false);
 
-// ---------- спавн ----------
-function laneX(i) { return road.x + laneW * (i + 0.5); }
-// Гарантированный проезд: "безопасная полоса" pathLane смещается максимум на 1 полосу за ряд,
-// и в каждом новом ряду свободны и старая, и новая безопасные полосы.
-// Все машины едут с одной относительной скоростью, поэтому ряды не догоняют друг друга.
-function spawnTraffic() {
-  const prev = pathLane;
-  pathLane = Math.max(0, Math.min(LANES - 1, prev + (Math.random() * 3 | 0) - 1));
-  const free = new Set([prev, pathLane]);
-  const candidates = [0, 1, 2, 3].filter(l => !free.has(l)).sort(() => Math.random() - 0.5);
-  const n = Math.min(candidates.length, Math.random() < Math.min(0.25 + dist / 10000, 0.7) ? 2 : 1);
-  const cw = laneW * 0.62;
-  for (const l of candidates.slice(0, n)) {
-    const truck = Math.random() < 0.2;
-    cars.push({
-      x: laneX(l), y: -cw * 3, w: truck ? cw * 1.05 : cw, h: truck ? cw * 2.9 : cw * 1.8,
-      v: speed * 0.45, color: CAR_COLORS[Math.random() * CAR_COLORS.length | 0],
-      truck, passed: false,
+// ================= Генерация трафика =================
+// Правило честности: из ЛЮБОЙ полосы, свободной в прошлом ряду, в новом ряду есть свободная полоса
+// не дальше соседней. Между рядами всегда остаётся место и время на перестроение на одну полосу.
+const laneX = l => l - 1.5;
+function subsets(n) {
+  const out = [];
+  for (let m = 0; m < 16; m++) {
+    const b = [0, 1, 2, 3].filter(i => m & (1 << i));
+    if (b.length === n) out.push(b);
+  }
+  return out;
+}
+function spawnRow() {
+  let want = Math.random() < Math.min(0.3 + dist / 2500, 0.75) ? 2 : 1;
+  if (dist > 1200 && Math.random() < 0.18) want = 3;
+  let options = [];
+  for (let n = want; n >= 1 && !options.length; n--) {
+    options = subsets(n).filter(blocked => {
+      const free = [0, 1, 2, 3].filter(l => !blocked.includes(l));
+      return prevFree.every(f => free.some(g => Math.abs(f - g) <= 1));
     });
   }
-}
-function spawnCoins() {
-  const l = pathLane, n = 3 + (Math.random() * 3 | 0);
-  for (let i = 0; i < n; i++) coins.push({ x: laneX(l), y: -40 - i * 55, r: laneW * 0.16, spin: Math.random() * 6 });
+  const blocked = options[Math.random() * options.length | 0];
+  const free = [0, 1, 2, 3].filter(l => !blocked.includes(l));
+  const v = speed * 0.45;
+  let maxLen = 0;
+  for (const l of blocked) {
+    const truck = Math.random() < 0.22;
+    const len = truck ? 2.8 : 1.5;
+    maxLen = Math.max(maxLen, len);
+    cars.push({ x: laneX(l), z: ZSPAWN, w: truck ? 0.72 : 0.62, len, h: truck ? 0.72 : 0.34,
+      truck, v, color: CAR_COLORS[Math.random() * CAR_COLORS.length | 0], passed: false });
+  }
+  if (Math.random() < 0.45) {
+    const l = free[Math.random() * free.length | 0];
+    for (let i = 0; i < 3; i++) coins.push({ x: laneX(l), z: ZSPAWN - 1.4 + i * 1.4, v, spin: i });
+  }
+  prevFree = free;
+  const rel = speed - v;
+  // запас: половина этого ряда + половина самого длинного возможного + длина игрока + 0.5 с на манёвр
+  return maxLen / 2 + 1.4 + player.len + rel * 0.5 + 1 + Math.random() * Math.max(1.5, 7 - dist / 300);
 }
 
-// ---------- игра ----------
+// ================= Игровой цикл =================
 function start() {
   reset(); state = 'play';
   document.getElementById('start').classList.add('hidden');
@@ -143,150 +214,219 @@ document.getElementById('play').onclick = start;
 document.getElementById('again').onclick = start;
 
 function crash() {
-  state = 'over'; shake = 18; haptic('crash');
-  for (let i = 0; i < 40; i++) {
-    const a = Math.random() * Math.PI * 2, s = 100 + Math.random() * 400;
-    particles.push({ x: player.x, y: player.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.6 + Math.random() * 0.6,
-      color: ['#ffcc00', '#ff6d00', '#ffffff', '#555'][i % 4] });
+  state = 'over'; shake = 16; haptic('crash');
+  const p = P(player.x, 0);
+  for (let i = 0; i < 50; i++) {
+    const a = Math.random() * Math.PI * 2, s = 120 + Math.random() * 420;
+    particles.push({ x: p.x, y: p.y - 20, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: 0.6 + Math.random() * 0.7,
+      color: ['#ff2975', '#2de2e6', '#ffd319', '#ffffff'][i % 4] });
   }
-  const score = Math.floor(dist / 10) + bonus;
-  const isBest = score > best;
-  if (isBest) { best = score; localStorage.setItem(BEST_KEY, best); }
+  const score = Math.floor(dist) + bonus, isBest = score > best;
+  if (isBest) { best = score; localStorage.setItem(BEST_KEY, best); document.getElementById('best0').textContent = best; }
   setTimeout(() => {
     document.getElementById('final').textContent = score;
     document.getElementById('summary').innerHTML =
-      `Дистанция: ${Math.floor(dist / 10)} м · Монеты: ${coinCount}<br>` +
-      (isBest ? '<span class="new">🏆 Новый рекорд!</span>' : `Рекорд: ${best}`);
+      `Дистанция: ${Math.floor(dist)} м · ◆ ${coinCount}<br>` +
+      (isBest ? '<span class="new">🏆 НОВЫЙ РЕКОРД!</span>' : `Рекорд: ${best}`);
     document.getElementById('over').classList.remove('hidden');
-  }, 700);
-}
-
-function hit(a, b, pad) {
-  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 - pad && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - pad;
+  }, 800);
 }
 
 function update(dt) {
-  scroll = (scroll + speed * dt) % 80;
-  particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.life -= dt; });
+  const moveSpeed = state === 'play' ? speed : (state === 'menu' ? 10 : 0);
+  scroll += moveSpeed * dt;
+  particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.vx *= 0.97; p.life -= dt; });
   particles = particles.filter(p => p.life > 0);
-  pops.forEach(p => { p.y -= 60 * dt; p.life -= dt; });
+  pops.forEach(p => { p.rise += 50 * dt; p.life -= dt; });
   pops = pops.filter(p => p.life > 0);
-  if (shake > 0) shake = Math.max(0, shake - 40 * dt);
+  if (shake > 0) shake = Math.max(0, shake - 30 * dt);
+  camX += (player.x * 0.55 - camX) * Math.min(1, dt * 6);
   if (state !== 'play') return;
 
-  speed = Math.min(520 + dist * 0.045, 1500);
+  speed = Math.min(16 + dist * 0.011, 46);
   dist += speed * dt;
 
-  if (keys.ArrowLeft || keys.a) player.tx -= 600 * dt;
-  if (keys.ArrowRight || keys.d) player.tx += 600 * dt;
-  const minX = road.x + player.w / 2 + 4, maxX = road.x + road.w - player.w / 2 - 4;
-  player.tx = Math.max(minX, Math.min(maxX, player.tx));
+  if (keys.ArrowLeft || keys.a || keys['ф']) player.tx -= 6 * dt;
+  if (keys.ArrowRight || keys.d || keys['в']) player.tx += 6 * dt;
+  const lim = 2 - player.w / 2 - 0.06;
+  player.tx = Math.max(-lim, Math.min(lim, player.tx));
   const dx = player.tx - player.x;
-  player.x += dx * Math.min(1, dt * 14);
-  player.tilt = Math.max(-0.25, Math.min(0.25, dx * 0.01));
+  player.x += dx * Math.min(1, dt * 16);
+  player.tilt = Math.max(-0.2, Math.min(0.2, dx * 0.35));
 
-  // расстояние между рядами меряем в относительной скорости трафика, чтобы промежуток на экране
-  // был не меньше длины грузовика + места на перестроение
   spawnGap -= speed * 0.55 * dt;
-  if (spawnGap <= 0) { spawnTraffic(); spawnGap = laneW * 0.62 * 2.9 + Math.max(180, 290 - dist / 200) + Math.random() * 100; }
-  coinGap -= speed * dt;
-  if (coinGap <= 0) { spawnCoins(); coinGap = 600 + Math.random() * 500; }
+  if (spawnGap <= 0) spawnGap = spawnRow();
 
   for (const c of cars) {
-    c.y += (speed - c.v) * dt;
-    if (hit(player, c, 6)) return crash();
-    if (!c.passed && c.y - c.h / 2 > player.y + player.h / 2) {
+    c.z -= (speed - c.v) * dt;
+    if (Math.abs(c.z) < (c.len + player.len) / 2 - 0.08 && Math.abs(c.x - player.x) < (c.w + player.w) / 2 - 0.04) return crash();
+    if (!c.passed && c.z + c.len / 2 < -player.len / 2) {
       c.passed = true;
-      const gap = Math.abs(c.x - player.x) - (c.w + player.w) / 2;
-      if (gap < laneW * 0.22) { bonus += 25; haptic('light'); pops.push({ x: player.x, y: player.y - player.h, t: 'Впритирку! +25', life: 0.9, color: '#7CFFB2' }); }
+      if (Math.abs(c.x - player.x) - (c.w + player.w) / 2 < 0.22) {
+        bonus += 25; haptic('light');
+        pops.push({ t: 'ВПРИТИРКУ +25', color: '#2de2e6', life: 0.9, rise: 0, dx: 0 });
+      }
     }
   }
-  cars = cars.filter(c => c.y < H + 200);
+  cars = cars.filter(c => c.z > -5);
   for (const k of coins) {
-    k.y += speed * dt; k.spin += dt * 6;
-    if (!k.taken && Math.abs(k.x - player.x) < player.w / 2 + k.r && Math.abs(k.y - player.y) < player.h / 2 + k.r) {
+    k.z -= (speed - k.v) * dt; k.spin += dt * 5;
+    if (!k.taken && Math.abs(k.z) < player.len / 2 + 0.2 && Math.abs(k.x - player.x) < player.w / 2 + 0.2) {
       k.taken = true; coinCount++; bonus += 50; haptic('soft');
-      pops.push({ x: k.x, y: k.y, t: '+50', life: 0.7, color: '#ffd54a' });
+      pops.push({ t: '+50', color: '#ffd319', life: 0.7, rise: 0, dx: (Math.random() - 0.5) * 40 });
     }
   }
-  coins = coins.filter(k => !k.taken && k.y < H + 50);
+  coins = coins.filter(k => !k.taken && k.z > -4);
 
-  document.getElementById('dist').textContent = (Math.floor(dist / 10) + bonus) + ' м';
-  document.getElementById('coins').textContent = '🪙 ' + coinCount;
+  document.getElementById('dist').textContent = (Math.floor(dist) + bonus) + ' м';
+  document.getElementById('coins').textContent = '◆ ' + coinCount;
 }
 
-// ---------- отрисовка ----------
-function roundRect(x, y, w, h, r) {
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+// ================= Отрисовка =================
+function poly(pts, fill) {
+  ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
 }
-function drawCar(x, y, w, h, color, tilt, isPlayer, truck) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt || 0);
-  ctx.fillStyle = 'rgba(0,0,0,.28)'; roundRect(-w / 2 + 4, -h / 2 + 6, w, h, w * 0.25); ctx.fill();
-  ctx.fillStyle = '#111';
-  const wy = [-h * 0.3, h * 0.3];
-  for (const yy of wy) { ctx.fillRect(-w / 2 - 3, yy - h * 0.09, 5, h * 0.18); ctx.fillRect(w / 2 - 2, yy - h * 0.09, 5, h * 0.18); }
-  ctx.fillStyle = color; roundRect(-w / 2, -h / 2, w, h, w * 0.25); ctx.fill();
-  if (truck) {
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; roundRect(-w / 2 + 4, -h / 2 + h * 0.3, w - 8, h * 0.66, 4); ctx.fill();
-    ctx.fillStyle = '#9fd3ff'; roundRect(-w * 0.36, -h / 2 + h * 0.07, w * 0.72, h * 0.12, 3); ctx.fill();
-  } else {
-    ctx.fillStyle = '#9fd3ff';
-    const front = isPlayer ? -1 : 1;
-    roundRect(-w * 0.36, front * h * 0.12 - h * 0.11, w * 0.72, h * 0.2, 4); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; roundRect(-w * 0.36, -front * h * 0.25 - h * 0.07, w * 0.72, h * 0.14, 4); ctx.fill();
+// коробка в мире: x — центр, z0..z1 — от ближнего к дальнему краю, y0..y1 — высота
+function box(x, z0, z1, w, y0, y1, cSide, cTop, cBack) {
+  const n = P(x, z0), f = P(x, z1), sn = FX * n.s, sf = FX * f.s;
+  const nl = n.x - w / 2 * sn, nr = n.x + w / 2 * sn, fl = f.x - w / 2 * sf, fr = f.x + w / 2 * sf;
+  const nb = n.y - y0 * sn, nt = n.y - y1 * sn, fb = f.y - y0 * sf, ft = f.y - y1 * sf;
+  if (x - w / 2 > camX) poly([nl, nb, fl, fb, fl, ft, nl, nt], cSide);
+  else if (x + w / 2 < camX) poly([nr, nb, fr, fb, fr, ft, nr, nt], cSide);
+  poly([nl, nt, nr, nt, fr, ft, fl, ft], cTop);
+  ctx.fillStyle = cBack; ctx.fillRect(nl, nt, nr - nl, nb - nt);
+  return { nl, nr, nt, nb, sn };
+}
+function drawCar(c, isPlayer, alpha) {
+  ctx.globalAlpha = alpha;
+  const z0 = c.z - c.len / 2, z1 = c.z + c.len / 2;
+  const [dark, light] = c.color;
+  if (isPlayer) { // неоновая подсветка снизу
+    const p = P(c.x, c.z), r = FX * p.s;
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 0.9);
+    g.addColorStop(0, 'rgba(45,226,230,.65)'); g.addColorStop(1, 'rgba(45,226,230,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+  } else { // тень
+    const a = P(c.x, z0), b = P(c.x, z1);
+    poly([a.x - c.w / 2 * FX * a.s * 1.1, a.y, a.x + c.w / 2 * FX * a.s * 1.1, a.y,
+          b.x + c.w / 2 * FX * b.s * 1.1, b.y, b.x - c.w / 2 * FX * b.s * 1.1, b.y], 'rgba(0,0,0,.45)');
   }
-  if (isPlayer) {
-    ctx.fillStyle = '#fff'; ctx.fillRect(-w * 0.07, -h / 2, w * 0.14, h);
-    ctx.fillStyle = '#fff59d'; ctx.fillRect(-w / 2 + 3, -h / 2, w * 0.2, 4); ctx.fillRect(w / 2 - 3 - w * 0.2, -h / 2, w * 0.2, 4);
+  let r;
+  if (c.truck) {
+    r = box(c.x, z0, z1, c.w, 0.08, c.h, '#1b1430', '#2a2147', '#231a3c');
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    for (let i = 1; i < 4; i++) ctx.fillRect(r.nl + (r.nr - r.nl) * i / 4 - 1, r.nt + 3, 2, r.nb - r.nt - 6);
   } else {
-    ctx.fillStyle = '#ff5252'; ctx.fillRect(-w / 2 + 3, -h / 2, w * 0.2, 4); ctx.fillRect(w / 2 - 3 - w * 0.2, -h / 2, w * 0.2, 4);
+    r = box(c.x, z0, z1, c.w, 0.07, c.h, dark, light, dark);
+    const cab = box(c.x, z0 + c.len * 0.28, z1 - c.len * 0.18, c.w * 0.8, c.h, c.h + 0.22,
+      dark, light, isPlayer ? '#1a0b2e' : '#10203a');
+    ctx.fillStyle = isPlayer ? 'rgba(255,41,117,.45)' : 'rgba(45,226,230,.25)';
+    ctx.fillRect(cab.nl + 2, cab.nt + 2, cab.nr - cab.nl - 4, (cab.nb - cab.nt) * 0.6);
   }
+  // стоп-сигналы
+  const lw = (r.nr - r.nl) * 0.26, lh = Math.max(2, (r.nb - r.nt) * 0.22), ly = r.nt + (r.nb - r.nt) * 0.25;
+  ctx.save(); ctx.shadowColor = '#ff2040'; ctx.shadowBlur = 12; ctx.fillStyle = '#ff3355';
+  ctx.fillRect(r.nl + 1, ly, lw, lh); ctx.fillRect(r.nr - 1 - lw, ly, lw, lh);
+  if (isPlayer) { ctx.fillRect(r.nl + lw + 3, ly + lh * 0.3, r.nr - r.nl - lw * 2 - 6, Math.max(1, lh * 0.4)); }
   ctx.restore();
+  ctx.globalAlpha = 1;
 }
+function drawCoin(k) {
+  const p = P(k.x, k.z), r = 0.17 * FX * p.s, y = p.y - 0.4 * FX * p.s;
+  const alpha = Math.max(0, Math.min(1, (ZFAR - k.z) / 14));
+  const sx = Math.max(0.25, Math.abs(Math.cos(k.spin)));
+  ctx.globalAlpha = alpha;
+  ctx.save(); ctx.shadowColor = '#ffd319'; ctx.shadowBlur = 14;
+  poly([p.x, y - r * 1.3, p.x + r * sx, y, p.x, y + r * 1.3, p.x - r * sx, y], '#ffd319');
+  ctx.restore();
+  poly([p.x, y - r * 0.8, p.x + r * sx * 0.5, y, p.x, y + r * 0.2, p.x - r * sx * 0.5, y], '#fff6b0');
+  ctx.globalAlpha = 1;
+}
+function drawPost(x, z, color) {
+  const b = P(x, z), h = 1.7 * FX * b.s;
+  ctx.globalAlpha = Math.max(0, Math.min(1, (ZFAR - z) / 14));
+  ctx.strokeStyle = '#2a1650'; ctx.lineWidth = Math.max(1, 0.06 * FX * b.s);
+  ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x, b.y - h); ctx.stroke();
+  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 16; ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(b.x, b.y - h, Math.max(1.5, 0.1 * FX * b.s), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
 function draw() {
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-  // трава и обочина
-  ctx.fillStyle = '#2f8f46'; ctx.fillRect(-20, -20, W + 40, H + 40);
-  ctx.fillStyle = '#287c3c';
-  for (let y = -80 + scroll; y < H + 80; y += 80) { ctx.fillRect(0, y, road.x, 40); ctx.fillRect(road.x + road.w, y, W, 40); }
-  for (let y = -160 + (scroll * 2) % 160; y < H + 160; y += 160) {
-    for (const tx of [road.x * 0.45, road.x + road.w + (W - road.x - road.w) * 0.55]) {
-      if (tx < 14 || tx > W - 14) continue;
-      ctx.fillStyle = '#1f6b31'; ctx.beginPath(); ctx.arc(tx, y, 14, 0, 7); ctx.fill();
-      ctx.fillStyle = '#3aa457'; ctx.beginPath(); ctx.arc(tx - 3, y - 3, 9, 0, 7); ctx.fill();
-    }
+  ctx.drawImage(bg, 0, 0, W, HOR + 2);
+  // земля
+  const gr = ctx.createLinearGradient(0, HOR, 0, H);
+  gr.addColorStop(0, '#2b0b4f'); gr.addColorStop(1, '#0d0221');
+  ctx.fillStyle = gr; ctx.fillRect(-20, HOR, W + 40, H - HOR + 20);
+  // неоновая сетка
+  const zNear = -3.6;
+  ctx.lineWidth = 1;
+  for (let z = 5 - (scroll % 5); z < ZFAR; z += 5) {
+    const p = P(0, z);
+    ctx.strokeStyle = `rgba(255,41,117,${0.15 + 0.55 * (1 - z / ZFAR)})`;
+    ctx.beginPath(); ctx.moveTo(-20, p.y); ctx.lineTo(W + 20, p.y); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,41,117,.45)';
+  for (let i = 0; i < 14; i++) for (const sgn of [-1, 1]) {
+    const x = sgn * (3 + i * 2.2), a = P(x, zNear), b = P(x, ZFAR);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
   // дорога
-  ctx.fillStyle = '#3a3f47'; ctx.fillRect(road.x, -20, road.w, H + 40);
-  for (let y = -40 + (scroll % 40); y < H + 40; y += 40) {
-    ctx.fillStyle = (Math.floor((y - scroll) / 40) % 2) ? '#e53935' : '#fff';
-    ctx.fillRect(road.x - 8, y, 8, 40); ctx.fillRect(road.x + road.w, y, 8, 40);
-  }
-  ctx.fillStyle = 'rgba(255,255,255,.75)';
-  for (let i = 1; i < LANES; i++) for (let y = -80 + scroll; y < H + 80; y += 80) ctx.fillRect(road.x + laneW * i - 2, y, 4, 40);
-  // монеты
-  for (const k of coins) {
-    const sx = Math.abs(Math.cos(k.spin));
-    ctx.fillStyle = '#c98a00'; ctx.beginPath(); ctx.ellipse(k.x, k.y, k.r * Math.max(sx, 0.2), k.r, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.ellipse(k.x, k.y, k.r * 0.75 * Math.max(sx, 0.2), k.r * 0.75, 0, 0, 7); ctx.fill();
-  }
-  for (const c of cars) drawCar(c.x, c.y, c.w, c.h, c.color, 0, false, c.truck);
-  if (state !== 'over') drawCar(player.x, player.y, player.w, player.h, '#ffcc00', player.tilt, true);
-  for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); }
-  ctx.globalAlpha = 1;
-  ctx.font = '900 20px system-ui, sans-serif'; ctx.textAlign = 'center';
-  for (const p of pops) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.color; ctx.fillText(p.t, p.x, p.y); }
-  ctx.globalAlpha = 1;
-  // эффект скорости
-  if (state === 'play' && speed > 900) {
-    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      const x = Math.random() * W, y = Math.random() * H;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 40 + speed / 30); ctx.stroke();
+  const nl = P(-2, zNear), nr = P(2, zNear), fl = P(-2, ZFAR), fr = P(2, ZFAR);
+  poly([nl.x, nl.y, nr.x, nr.y, fr.x, fr.y, fl.x, fl.y], '#140829');
+  for (let z = 6 - (scroll % 6) - 6; z < ZFAR; z += 6) {
+    const z0 = Math.max(z, zNear), z1 = Math.min(z + 2.6, ZFAR);
+    if (z1 <= z0) continue;
+    for (const lx of [-1, 0, 1]) {
+      const a = P(lx, z0), b = P(lx, z1), wa = 0.035 * FX * a.s, wb = 0.035 * FX * b.s;
+      poly([a.x - wa, a.y, a.x + wa, a.y, b.x + wb, b.y, b.x - wb, b.y], `rgba(200,180,255,${0.25 + 0.5 * (1 - z0 / ZFAR)})`);
     }
   }
+  ctx.save(); ctx.shadowColor = '#2de2e6'; ctx.shadowBlur = 14; ctx.strokeStyle = '#2de2e6'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(nl.x, nl.y); ctx.lineTo(fl.x, fl.y); ctx.moveTo(nr.x, nr.y); ctx.lineTo(fr.x, fr.y); ctx.stroke();
+  ctx.restore();
+
+  // объекты от дальних к ближним
+  const items = [];
+  for (let z = 10 - (scroll % 10); z < ZFAR; z += 10) {
+    const odd = Math.floor((z + scroll) / 10 + 0.5) % 2;
+    items.push({ z, f: () => drawPost(-2.5, z, odd ? '#ff2975' : '#2de2e6') });
+    items.push({ z, f: () => drawPost(2.5, z, odd ? '#2de2e6' : '#ff2975') });
+  }
+  for (const c of cars) items.push({ z: c.z, f: () => drawCar(c, false, Math.max(0, Math.min(1, (ZFAR - c.z) / 14))) });
+  for (const k of coins) items.push({ z: k.z, f: () => drawCoin(k) });
+  if (state !== 'over') items.push({ z: 0, f: () => {
+    ctx.save(); const p = P(player.x, 0); ctx.translate(p.x, p.y); ctx.rotate(player.tilt * 0.4); ctx.translate(-p.x, -p.y);
+    drawCar({ x: player.x, z: 0, w: player.w, len: player.len, h: 0.3, color: ['#c2185b', '#ff2975'] }, true, 1);
+    ctx.restore();
+  } });
+  items.sort((a, b) => b.z - a.z).forEach(i => i.f());
+
+  // скорость: неоновые штрихи по бокам
+  if (state === 'play' && speed > 24) {
+    const k = (speed - 24) / 22;
+    ctx.strokeStyle = `rgba(45,226,230,${0.15 + 0.3 * k})`; ctx.lineWidth = 2;
+    for (let i = 0; i < 5 + k * 6; i++) {
+      const side = Math.random() < 0.5 ? Math.random() * W * 0.18 : W - Math.random() * W * 0.18;
+      const y = HOR + Math.random() * (H - HOR);
+      ctx.beginPath(); ctx.moveTo(side, y); ctx.lineTo(side + (side < W / 2 ? -10 : 10), y + 30 + k * 50); ctx.stroke();
+    }
+  }
+  // частицы и надписи
+  for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+  ctx.globalAlpha = 1;
+  const pp = P(player.x, 0);
+  ctx.font = 'italic 900 22px system-ui, sans-serif'; ctx.textAlign = 'center';
+  for (const p of pops) {
+    ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.color;
+    ctx.save(); ctx.shadowColor = p.color; ctx.shadowBlur = 10;
+    ctx.fillText(p.t, pp.x + p.dx, pp.y - FX * pp.s * 1.0 - p.rise); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 
