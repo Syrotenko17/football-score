@@ -239,10 +239,39 @@ function refreshMenu() {
 
 // ================= Звук (синтез через Web Audio, без файлов) =================
 let AC = null, master, sfxBus, engGain, engOsc1, engOsc2, engFilter, noiseBuf;
+// iOS: по умолчанию веб-звук глушится беззвучным режимом. Просим «режим проигрывания медиа»:
+// новый API audioSession (iOS 17+) и, для старых версий, тихий зацикленный <audio>.
+let silentEl = null;
+function silentWavUrl() {
+  const n = 4410, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function unlockIOS() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (!silentEl) {
+    silentEl = document.createElement('audio');
+    silentEl.src = silentWavUrl(); silentEl.loop = true; silentEl.setAttribute('playsinline', '');
+    silentEl.setAttribute('webkit-playsinline', ''); silentEl.volume = 0.01;
+  }
+  if (silentEl.paused) { const p = silentEl.play(); if (p && p.catch) p.catch(() => {}); }
+}
 function initAudio() {
-  if (AC) { if (AC.state === 'suspended' && !document.hidden) AC.resume(); return; }
+  if (document.hidden) return;
+  unlockIOS();
+  if (AC) {
+    if (AC.state !== 'running') { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); }
+    return;
+  }
   const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
   AC = new Ctx();
+  // «пинок» пустым буфером внутри жеста — так iOS окончательно разрешает звук
+  { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); }
+  if (AC.state !== 'running') AC.resume();
   master = AC.createGain(); master.connect(AC.destination);
   sfxBus = AC.createGain(); sfxBus.connect(master);
   // двигатель: две «пилы» через фильтр низких частот — гул, высота зависит от скорости
@@ -256,9 +285,14 @@ function initAudio() {
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   applyVolume();
 }
-document.addEventListener('pointerdown', initAudio, true);
-document.addEventListener('keydown', initAudio, true);
-document.addEventListener('visibilitychange', () => { if (!AC) return; document.hidden ? AC.suspend() : AC.resume(); });
+// iOS засчитывает как «жест пользователя» отпускание пальца/клик, а не касание — слушаем всё
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
+  document.addEventListener(ev, initAudio, true);
+document.addEventListener('visibilitychange', () => {
+  if (!AC) return;
+  if (document.hidden) { AC.suspend(); if (silentEl) silentEl.pause(); }
+  else { AC.resume(); if (silentEl) silentEl.play().catch(() => {}); }
+});
 function applyVolume() {
   if (!AC) return;
   master.gain.setTargetAtTime(save.vol.master, AC.currentTime, 0.02);
