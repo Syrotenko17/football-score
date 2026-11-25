@@ -87,6 +87,36 @@
   #over .title { text-align: center; font-size: 15px; font-weight: 700; opacity: .75; letter-spacing: 1px; }
   #over .score { text-align: center; font-size: 60px; font-weight: 900; margin: -4px 0 2px; font-variant-numeric: tabular-nums; }
   .new { text-align: center; color: #ffc12e; font-weight: 900; }
+  .icon-btn { pointer-events: auto; color: #fff; font-size: 20px; width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  .top-right { display: flex; gap: 8px; align-items: flex-start; }
+
+  /* ---------- гараж ---------- */
+  #garage { position: fixed; inset: 0; display: flex; flex-direction: column; padding: 14px; }
+  #garage .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  #garage .panel { margin-top: auto; }
+  .back { color: #fff; font-size: 16px; padding: 10px 14px; }
+  .title-sm { font-size: 13px; font-weight: 800; opacity: .7; letter-spacing: 1px; }
+  .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .sw {
+    aspect-ratio: 1; border-radius: 50%; position: relative; padding: 0;
+    box-shadow: inset 0 -4px 8px rgba(0,0,0,.35), inset 0 3px 6px rgba(255,255,255,.35), 0 0 0 3px transparent;
+    transition: transform .1s, box-shadow .1s;
+  }
+  .sw.sel { box-shadow: inset 0 -4px 8px rgba(0,0,0,.35), inset 0 3px 6px rgba(255,255,255,.35), 0 0 0 3px #fff; transform: scale(1.06); }
+  .sw .lock { position: absolute; right: -4px; bottom: -4px; font-size: 12px; background: #1b1f26; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+  .sw .eq { position: absolute; right: -4px; bottom: -4px; font-size: 11px; background: #2e7d32; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+  .cname { font-size: 18px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+  .cname small { font-size: 13px; opacity: .7; font-weight: 700; }
+  .btn-main.locked { background: linear-gradient(#8d939b, #6b7178); box-shadow: 0 5px 0 #4a4f55; color: #fff; }
+  .btn-main:disabled { opacity: .7; cursor: default; }
+
+  /* ---------- звук ---------- */
+  #settings { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(10,14,20,.5); z-index: 5; }
+  #settings .title { text-align: center; font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+  .slider { display: grid; gap: 6px; background: rgba(255,255,255,.07); border-radius: 14px; padding: 10px 12px; }
+  .slider span { display: flex; justify-content: space-between; font-weight: 700; font-size: 15px; }
+  .slider input { width: 100%; accent-color: #ffc12e; height: 28px; }
+
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; background: #9cc3e2; }
 </style>
 </head>
@@ -111,8 +141,32 @@
     <button class="btn-main" id="resume">ПРОДОЛЖИТЬ</button>
     <div class="row">
       <button class="btn-sec" id="restart">↻ Заново</button>
-      <button class="btn-sec" id="pauseMenu">Главное меню</button>
+      <button class="btn-sec" id="pauseSettings">🔊 Звук</button>
     </div>
+    <button class="btn-sec" id="pauseMenu" style="flex:none;width:100%">Главное меню</button>
+  </div>
+</div>
+
+<div id="garage" class="hidden">
+  <div class="top">
+    <button class="chip back" id="garageBack">← Назад</button>
+    <div class="chip wallet"><span class="coin-ico"></span><span id="walletGarage">0</span></div>
+  </div>
+  <div class="panel">
+    <div class="title-sm">ГАРАЖ · ПОКРАСКА</div>
+    <div class="swatches" id="swatches"></div>
+    <div class="cname"><span id="colorName">Красный</span><small id="colorState"></small></div>
+    <button class="btn-main" id="garageAction">ВЫБРАНО</button>
+  </div>
+</div>
+
+<div id="settings" class="hidden">
+  <div class="panel">
+    <div class="title">ЗВУК</div>
+    <label class="slider"><span>Общая громкость <b id="v_master">80</b></span><input type="range" min="0" max="100" data-k="master"></label>
+    <label class="slider"><span>Двигатель <b id="v_engine">60</b></span><input type="range" min="0" max="100" data-k="engine"></label>
+    <label class="slider"><span>Эффекты <b id="v_sfx">80</b></span><input type="range" min="0" max="100" data-k="sfx"></label>
+    <button class="btn-main" id="settingsClose">ГОТОВО</button>
   </div>
 </div>
 <div id="pop"></div>
@@ -120,7 +174,10 @@
 <div id="menu" class="hidden">
   <div class="top">
     <div class="chip" id="hello" style="font-size:15px;font-weight:700">Привет!</div>
-    <div class="chip wallet"><span class="coin-ico"></span><span id="walletMenu">0</span></div>
+    <div class="top-right">
+      <div class="chip wallet"><span class="coin-ico"></span><span id="walletMenu">0</span></div>
+      <button class="chip icon-btn" id="menuSettings" aria-label="Звук">⚙</button>
+    </div>
   </div>
   <div class="logo"><h1>ТРАССА<br><span>3D</span></h1><p>Обгоняй. Собирай монеты. Не разбейся.</p></div>
   <div class="panel">
@@ -130,7 +187,7 @@
     </div>
     <button class="btn-main" id="play">ИГРАТЬ</button>
     <div class="row">
-      <button class="btn-sec" disabled>🚗 Гараж<span class="soon">скоро</span></button>
+      <button class="btn-sec" id="garageBtn">🚗 Гараж</button>
       <button class="btn-sec" disabled>🛒 Магазин<span class="soon">скоро</span></button>
     </div>
   </div>
@@ -170,13 +227,78 @@ const haptic = kind => {
 
 // ================= Сохранения =================
 const SAVE_KEY = 'trassa3d-save';
-const save = Object.assign({ wallet: 0, best: 0, runs: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+const save = Object.assign({ wallet: 0, best: 0, runs: 0, color: 'red', owned: ['red'] }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'));
+save.vol = Object.assign({ master: 0.8, engine: 0.6, sfx: 0.8 }, save.vol || {});
 const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 const $ = id => document.getElementById(id);
 function refreshMenu() {
   $('walletMenu').textContent = save.wallet.toLocaleString('ru-RU');
   $('bestMenu').textContent = save.best.toLocaleString('ru-RU');
   $('runsMenu').textContent = save.runs;
+}
+
+// ================= Звук (синтез через Web Audio, без файлов) =================
+let AC = null, master, sfxBus, engGain, engOsc1, engOsc2, engFilter, noiseBuf;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended' && !document.hidden) AC.resume(); return; }
+  const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+  AC = new Ctx();
+  master = AC.createGain(); master.connect(AC.destination);
+  sfxBus = AC.createGain(); sfxBus.connect(master);
+  // двигатель: две «пилы» через фильтр низких частот — гул, высота зависит от скорости
+  engFilter = AC.createBiquadFilter(); engFilter.type = 'lowpass'; engFilter.frequency.value = 500; engFilter.Q.value = 3;
+  engGain = AC.createGain(); engGain.gain.value = 0;
+  engOsc1 = AC.createOscillator(); engOsc1.type = 'sawtooth'; engOsc1.frequency.value = 60;
+  engOsc2 = AC.createOscillator(); engOsc2.type = 'sawtooth'; engOsc2.frequency.value = 30.5;
+  engOsc1.connect(engFilter); engOsc2.connect(engFilter); engFilter.connect(engGain); engGain.connect(master);
+  engOsc1.start(); engOsc2.start();
+  noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  applyVolume();
+}
+document.addEventListener('pointerdown', initAudio, true);
+document.addEventListener('keydown', initAudio, true);
+document.addEventListener('visibilitychange', () => { if (!AC) return; document.hidden ? AC.suspend() : AC.resume(); });
+function applyVolume() {
+  if (!AC) return;
+  master.gain.setTargetAtTime(save.vol.master, AC.currentTime, 0.02);
+  sfxBus.gain.setTargetAtTime(save.vol.sfx, AC.currentTime, 0.02);
+}
+function tone(f, dur, { type = 'sine', vol = 0.3, to = 0, delay = 0 } = {}) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(dur, { vol = 0.4, type = 'lowpass', f = 1000, to = 0, delay = 0 } = {}) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, src = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = noiseBuf; fl.type = type; fl.frequency.setValueAtTime(f, t);
+  if (to) fl.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl); fl.connect(g); g.connect(sfxBus); src.start(t); src.stop(t + dur + 0.05);
+}
+const SFX = {
+  click: () => tone(720, 0.05, { type: 'triangle', vol: 0.18 }),
+  coin: () => { tone(988, 0.08, { type: 'square', vol: 0.09 }); tone(1319, 0.22, { type: 'square', vol: 0.09, delay: 0.07 }); },
+  near: () => noise(0.4, { vol: 0.45, type: 'bandpass', f: 350, to: 2600 }),
+  crash: () => { noise(1.0, { vol: 0.9, f: 2500, to: 120 }); tone(110, 0.6, { vol: 0.7, to: 28 }); noise(0.25, { vol: 0.5, type: 'highpass', f: 3000, delay: 0.05 }); },
+  beep: hi => tone(hi ? 1046 : 660, hi ? 0.35 : 0.15, { type: 'square', vol: 0.1 }),
+  buy: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, { type: 'triangle', vol: 0.2, delay: i * 0.07 })),
+  deny: () => tone(170, 0.28, { type: 'sawtooth', vol: 0.12, to: 110 }),
+};
+document.addEventListener('click', e => { if (e.target.closest('button')) SFX.click(); });
+function updateEngine() {
+  if (!AC) return;
+  const t = AC.currentTime, on = state === 'play';
+  engGain.gain.setTargetAtTime(on ? save.vol.engine * 0.16 : 0, t, on ? 0.15 : 0.08);
+  const f = 42 + speed * 3.1 + Math.sin(t * 7) * 0.8;
+  engOsc1.frequency.setTargetAtTime(f, t, 0.08);
+  engOsc2.frequency.setTargetAtTime(f * 0.502, t, 0.08);
+  engFilter.frequency.setTargetAtTime(260 + speed * 22, t, 0.1);
 }
 
 // ================= Three.js: сцена =================
@@ -417,7 +539,27 @@ const coinMat = new THREE.MeshStandardMaterial({ color: '#ffc12e', metalness: 1,
 
 // ================= Состояние игры =================
 const ZSPAWN = 72, LANES = 4;
-const playerMesh = makeCar('#c62828', true); scene.add(playerMesh);
+// ================= Покраски для гаража =================
+const PAINTS = [
+  { id: 'red',    name: 'Красный',      color: '#c62828', price: 0 },
+  { id: 'white',  name: 'Белый',        color: '#f2f2f2', price: 50 },
+  { id: 'black',  name: 'Чёрный',       color: '#1c1d20', price: 100 },
+  { id: 'blue',   name: 'Синий',        color: '#1e5bb8', price: 150 },
+  { id: 'yellow', name: 'Жёлтый',       color: '#f2b705', price: 200 },
+  { id: 'green',  name: 'Зелёный',      color: '#2e8b57', price: 250 },
+  { id: 'orange', name: 'Оранжевый',    color: '#ff6f00', price: 300 },
+  { id: 'teal',   name: 'Бирюзовый',    color: '#00a3a3', price: 400 },
+  { id: 'purple', name: 'Фиолетовый',   color: '#6a1b9a', price: 500 },
+  { id: 'pink',   name: 'Розовый',      color: '#e91e63', price: 600 },
+  { id: 'graph',  name: 'Графит',       color: '#3a3d42', price: 800 },
+  { id: 'gold',   name: 'Золотой',      color: '#d4a937', price: 1500 },
+];
+const paintById = id => PAINTS.find(p => p.id === id) || PAINTS[0];
+let playerMesh = makeCar(paintById(save.color).color, true); scene.add(playerMesh);
+function setPlayerColor(hex) {
+  const rot = playerMesh.rotation.clone();
+  scene.remove(playerMesh); playerMesh = makeCar(hex, true); playerMesh.rotation.copy(rot); scene.add(playerMesh);
+}
 let state = 'loading', player, cars = [], coins = [], debris = [], speed, dist, runCoins, bonus, scroll = 0, spawnGap, shake = 0, prevFree, camX = 0, menuT = 0, camBlend = 0;
 function clearObjects() {
   for (const c of cars) scene.remove(c.mesh);
@@ -481,6 +623,8 @@ function spawnRow() {
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
 function toMenu() {
   reset(); state = 'menu'; refreshMenu();
+  setPlayerColor(paintById(save.color).color);
+  show('garage', false);
   show('menu', true); show('over', false); show('hud', false); show('pause', false); show('countdown', false);
 }
 function start() {
@@ -500,8 +644,67 @@ function pause() {
 function resume() { // после паузы — отсчёт 3-2-1, чтобы успеть приготовиться
   if (state !== 'pause') return;
   state = 'countdown'; countdown = 3; show('pause', false); show('countdown', true);
-  $('countdown').textContent = 3;
+  $('countdown').textContent = 3; SFX.beep(false);
 }
+
+// ---------- гараж ----------
+let preview = save.color;
+function openGarage() {
+  state = 'garage'; preview = save.color;
+  show('menu', false); show('garage', true);
+  renderGarage();
+}
+function renderGarage() {
+  $('walletGarage').textContent = save.wallet.toLocaleString('ru-RU');
+  const grid = $('swatches'); grid.innerHTML = '';
+  for (const p of PAINTS) {
+    const b = document.createElement('button');
+    b.className = 'sw' + (p.id === preview ? ' sel' : '');
+    b.style.background = `radial-gradient(circle at 35% 30%, ${p.color}, ${p.color} 55%, rgba(0,0,0,.35) 140%)`;
+    b.setAttribute('aria-label', p.name);
+    if (!save.owned.includes(p.id)) b.innerHTML = '<span class="lock">🔒</span>';
+    else if (p.id === save.color) b.innerHTML = '<span class="eq">✓</span>';
+    b.onclick = () => { preview = p.id; setPlayerColor(p.color); renderGarage(); };
+    grid.appendChild(b);
+  }
+  const p = paintById(preview), owned = save.owned.includes(p.id), btn = $('garageAction');
+  $('colorName').textContent = p.name;
+  $('colorState').textContent = owned ? (p.id === save.color ? 'установлен' : 'куплен') : '';
+  btn.classList.toggle('locked', !owned && save.wallet < p.price);
+  if (owned) { btn.textContent = p.id === save.color ? 'УСТАНОВЛЕН' : 'УСТАНОВИТЬ'; btn.disabled = p.id === save.color; }
+  else { btn.disabled = false; btn.innerHTML = `КУПИТЬ ЗА ${p.price.toLocaleString('ru-RU')} <span class="coin-ico" style="width:18px;height:18px;vertical-align:-3px"></span>`; }
+}
+$('garageAction').onclick = () => {
+  const p = paintById(preview);
+  if (save.owned.includes(p.id)) { save.color = p.id; persist(); haptic('light'); renderGarage(); return; }
+  if (save.wallet < p.price) {
+    SFX.deny(); haptic('crash');
+    $('colorState').textContent = `не хватает ${(p.price - save.wallet).toLocaleString('ru-RU')}`;
+    return;
+  }
+  save.wallet -= p.price; save.owned.push(p.id); save.color = p.id; persist();
+  SFX.buy(); if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  renderGarage();
+};
+$('garageBtn').onclick = openGarage;
+$('garageBack').onclick = toMenu;
+
+// ---------- настройки звука ----------
+function openSettings() {
+  for (const inp of document.querySelectorAll('#settings input')) {
+    inp.value = Math.round(save.vol[inp.dataset.k] * 100); $('v_' + inp.dataset.k).textContent = inp.value;
+  }
+  show('settings', true);
+}
+for (const inp of document.querySelectorAll('#settings input')) {
+  inp.addEventListener('input', () => {
+    save.vol[inp.dataset.k] = inp.value / 100; $('v_' + inp.dataset.k).textContent = inp.value;
+    initAudio(); applyVolume(); persist();
+  });
+  inp.addEventListener('change', () => { if (inp.dataset.k !== 'engine') SFX.coin(); });
+}
+$('menuSettings').onclick = openSettings; $('pauseSettings').onclick = openSettings;
+$('settingsClose').onclick = () => show('settings', false);
 $('pauseBtn').onclick = pause; $('resume').onclick = resume;
 $('restart').onclick = start; $('pauseMenu').onclick = toMenu;
 // автопауза, если свернули Telegram или переключились на другое приложение
@@ -519,7 +722,8 @@ function pop(text, color) {
 function crash() {
   state = 'over'; shake = 0.35; haptic('crash');
   player.spin = (Math.random() < 0.5 ? -1 : 1) * 9; player.vy = 2.2;
-  const mats = [blackMat, rimMat, paint('#c62828'), glassMat];
+  const mats = [blackMat, rimMat, paint(paintById(save.color).color), glassMat];
+  SFX.crash();
   for (let i = 0; i < 22; i++) {
     const m = new THREE.Mesh(box(0.08, 0.05, 0.1), mats[i % 4]); m.castShadow = true;
     m.position.set(player.x, 0.3, 0); scene.add(m);
@@ -557,11 +761,11 @@ function update(dt) {
   if (state === 'countdown') {
     const before = Math.ceil(countdown);
     countdown -= dt;
-    if (Math.ceil(countdown) !== before && countdown > 0) { $('countdown').textContent = Math.ceil(countdown); haptic('light'); }
-    if (countdown <= 0) { state = 'play'; show('countdown', false); }
+    if (Math.ceil(countdown) !== before && countdown > 0) { $('countdown').textContent = Math.ceil(countdown); haptic('light'); SFX.beep(false); }
+    if (countdown <= 0) { state = 'play'; show('countdown', false); SFX.beep(true); }
     syncScene(0); return;
   }
-  const moveSpeed = state === 'play' ? speed : state === 'menu' ? 9 : Math.max(0, speed *= 0.95);
+  const moveSpeed = state === 'play' ? speed : isIdle() ? 9 : Math.max(0, speed *= 0.95);
   scroll += moveSpeed * dt;
 
   if (state === 'play') {
@@ -583,13 +787,13 @@ function update(dt) {
       if (Math.abs(c.z) < (c.len + player.len) / 2 - 0.08 && Math.abs(c.x - player.x) < (c.w + player.w) / 2 - 0.04) { crash(); break; }
       if (!c.passed && c.z + c.len / 2 < -player.len / 2) {
         c.passed = true;
-        if (Math.abs(c.x - player.x) - (c.w + player.w) / 2 < 0.22) { bonus += 25; haptic('light'); pop('Впритирку +25', '#ffffff'); }
+        if (Math.abs(c.x - player.x) - (c.w + player.w) / 2 < 0.22) { bonus += 25; haptic('light'); SFX.near(); pop('Впритирку +25', '#ffffff'); }
       }
     }
     for (const k of coins) {
       k.z -= (speed - k.v) * dt;
       if (!k.taken && Math.abs(k.z) < player.len / 2 + 0.2 && Math.abs(k.x - player.x) < player.w / 2 + 0.2) {
-        k.taken = true; runCoins++; save.wallet++; persist(); bonus += 50; haptic('soft'); pop('+1 🪙', '#ffc12e');
+        k.taken = true; runCoins++; save.wallet++; persist(); bonus += 50; haptic('soft'); SFX.coin(); pop('+1 🪙', '#ffc12e');
       }
     }
     $('score').textContent = (Math.floor(dist) + bonus).toLocaleString('ru-RU');
@@ -614,6 +818,7 @@ function update(dt) {
 }
 
 // ================= Синхронизация 3D =================
+const isIdle = () => state === 'menu' || state === 'garage';
 const dummy = new THREE.Object3D();
 function syncScene(dt) {
   // разметка, трава, столбики и деревья движутся вместе с прокруткой
@@ -627,7 +832,7 @@ function syncScene(dt) {
     }
   }
   posts.instanceMatrix.needsUpdate = true;
-  const moved = (state === 'play' ? speed : state === 'menu' ? 9 : speed) * dt;
+  const moved = (state === 'play' ? speed : isIdle() ? 9 : speed) * dt;
   for (const t of trees) {
     t.userData.z -= moved;
     if (t.userData.z < -8) { t.userData.z += TREE_SPAN; placeTree(t); }
@@ -648,7 +853,7 @@ function syncScene(dt) {
 
   // камера
   menuT += dt;
-  const target = state === 'menu' ? 0 : 1;
+  const target = isIdle() ? 0 : 1;
   camBlend += (target - camBlend) * Math.min(1, dt * 2.2);
   camX += (player.x * 0.55 - camX) * Math.min(1, dt * 6);
   const a = menuT * 0.35;
@@ -668,13 +873,13 @@ function syncScene(dt) {
 let prev = performance.now();
 renderer.setAnimationLoop(now => {
   const dt = Math.min(0.033, (now - prev) / 1000); prev = now;
-  update(dt);
+  update(dt); updateEngine();
   renderer.render(scene, camera);
 });
 
 // доступ для автотестов
 const G = window.G = {
-  start, toMenu, update, pause, resume, render: () => renderer.render(scene, camera),
+  start, toMenu, update, pause, resume, openGarage, openSettings, initAudio, SFX, render: () => renderer.render(scene, camera),
   get state() { return state; }, get cars() { return cars; }, get player() { return player; },
   get dist() { return dist; }, get speed() { return speed; }, get prevFree() { return prevFree; }, save,
 };
