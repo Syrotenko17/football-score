@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Тапалка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #17212b);
+    --text: var(--tg-theme-text-color, #ffffff);
+    --hint: var(--tg-theme-hint-color, #8b9bab);
+    --btn: var(--tg-theme-button-color, #3e88f7);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --card: var(--tg-theme-secondary-bg-color, #232e3c);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    user-select: none; overflow: hidden;
+  }
+  header { text-align: center; padding: 20px 16px 0; }
+  #hello { color: var(--hint); font-size: 15px; margin: 0; }
+  #score { font-size: 52px; font-weight: 800; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+  #rate { color: var(--hint); font-size: 14px; margin: 2px 0 0; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; width: 100%; }
+  #coin {
+    width: 200px; height: 200px; border-radius: 50%; border: none; cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, #ffe27a, #f5b301 60%, #c98a00);
+    box-shadow: 0 10px 40px rgba(245, 179, 1, .35), inset 0 -8px 0 rgba(0,0,0,.15);
+    font-size: 80px; transition: transform .06s;
+  }
+  #coin:active { transform: scale(.93); }
+  .pop {
+    position: absolute; pointer-events: none; font-weight: 800; font-size: 24px;
+    color: #ffd54a; animation: up .8s ease-out forwards;
+  }
+  @keyframes up { to { transform: translateY(-80px); opacity: 0; } }
+  #shop { width: 100%; max-width: 480px; padding: 0 16px 20px; display: grid; gap: 10px; }
+  .item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border-radius: 14px; padding: 12px 14px;
+  }
+  .item b { display: block; font-size: 16px; }
+  .item small { color: var(--hint); }
+  .item button {
+    background: var(--btn); color: var(--btn-text); border: none; border-radius: 10px;
+    padding: 10px 14px; font-size: 15px; font-weight: 700; min-width: 92px; cursor: pointer;
+  }
+  .item button:disabled { opacity: .4; }
+</style>
+</head>
+<body>
+<header>
+  <p id="hello">Привет!</p>
+  <p id="score">0</p>
+  <p id="rate">+1 за тап · 0 в секунду</p>
+</header>
+<main><button id="coin" aria-label="Тап">🪙</button></main>
+<section id="shop"></section>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  const name = tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name;
+  if (name) document.getElementById('hello').textContent = 'Привет, ' + name + '!';
+}
+
+const SAVE_KEY = 'tapalka-save-v1';
+const upgrades = [
+  { id: 'finger', name: 'Сильный палец', desc: '+1 за тап',     base: 15,  tap: 1, auto: 0 },
+  { id: 'robot',  name: 'Робот',          desc: '+1 в секунду', base: 50,  tap: 0, auto: 1 },
+  { id: 'mine',   name: 'Шахта',          desc: '+8 в секунду', base: 500, tap: 0, auto: 8 },
+];
+
+let state = { score: 0, owned: {} };
+try { Object.assign(state, JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch (e) {}
+
+const count = id => state.owned[id] || 0;
+const price = u => Math.floor(u.base * Math.pow(1.15, count(u.id)));
+const perTap = () => 1 + upgrades.reduce((s, u) => s + u.tap * count(u.id), 0);
+const perSec = () => upgrades.reduce((s, u) => s + u.auto * count(u.id), 0);
+const fmt = n => Math.floor(n).toLocaleString('ru-RU');
+
+const shop = document.getElementById('shop');
+upgrades.forEach(u => {
+  const row = document.createElement('div');
+  row.className = 'item';
+  row.innerHTML = `<div><b>${u.name} <span id="c-${u.id}"></span></b><small>${u.desc}</small></div>
+                   <button id="b-${u.id}"></button>`;
+  shop.appendChild(row);
+  row.querySelector('button').onclick = () => {
+    if (state.score < price(u)) return;
+    state.score -= price(u);
+    state.owned[u.id] = count(u.id) + 1;
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    render(); save();
+  };
+});
+
+function render() {
+  document.getElementById('score').textContent = fmt(state.score);
+  document.getElementById('rate').textContent = `+${perTap()} за тап · ${perSec()} в секунду`;
+  upgrades.forEach(u => {
+    document.getElementById('c-' + u.id).textContent = count(u.id) ? '×' + count(u.id) : '';
+    const b = document.getElementById('b-' + u.id);
+    b.textContent = '🪙 ' + fmt(price(u));
+    b.disabled = state.score < price(u);
+  });
+}
+function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+
+const coin = document.getElementById('coin');
+coin.addEventListener('pointerdown', e => {
+  state.score += perTap();
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+  const p = document.createElement('div');
+  p.className = 'pop';
+  p.textContent = '+' + perTap();
+  const r = coin.parentElement.getBoundingClientRect();
+  p.style.left = (e.clientX - r.left - 10) + 'px';
+  p.style.top = (e.clientY - r.top - 20) + 'px';
+  coin.parentElement.appendChild(p);
+  setTimeout(() => p.remove(), 800);
+  render();
+});
+
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  state.score += perSec() * (now - last) / 1000;
+  last = now;
+  render();
+}, 200);
+setInterval(save, 3000);
+window.addEventListener('pagehide', save);
+render();
+</script>
+</body>
+</html>
