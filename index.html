@@ -114,6 +114,10 @@
   .msg .big { font-size: 44px; display: block; margin-bottom: 10px; }
   .msg button { margin-top: 16px; background: var(--orange); color: #000; font-weight: 700; padding: 12px 22px; border-radius: 12px; }
 
+  .warn { display: flex; align-items: center; gap: 10px; background: var(--orange-dim); border: 1px solid var(--orange);
+    color: var(--orange2); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; font-size: 14px; }
+  .warn button { margin-left: auto; background: var(--orange); color: #000; font-weight: 700; padding: 8px 14px; border-radius: 10px; flex: 0 0 auto; }
+
   .skel { height: 72px; border-top: 1px solid var(--line); background: linear-gradient(90deg, var(--card) 0%, var(--card2) 50%, var(--card) 100%); background-size: 200% 100%; animation: sh 1.2s infinite; }
   .skel:first-child { border-top: 0; }
   @keyframes sh { to { background-position: -200% 0; } }
@@ -140,16 +144,16 @@
 // ---------- лиги ----------
 // src: "espn" — ESPN, "tsdb" — TheSportsDB (там есть украинская лига)
 const LEAGUES = [
-  { id: "uefa.champions", short: "ЛЧ",          name: "Лига чемпионов",          src: "espn" },
-  { id: "uefa.europa",    short: "ЛЕ",          name: "Лига Европы",             src: "espn" },
+  { id: "uefa.champions", short: "ЛЧ",          name: "Лига чемпионов",          src: "espn", tsdb: "4480" },
+  { id: "uefa.europa",    short: "ЛЕ",          name: "Лига Европы",             src: "espn", tsdb: "4481" },
   { id: "ukr",            short: "УПЛ",         name: "Украина · Премьер-лига",  src: "tsdb", tsdb: "4354" },
-  { id: "eng.1",          short: "АПЛ",         name: "Англия · Премьер-лига",   src: "espn" },
-  { id: "esp.1",          short: "Ла Лига",     name: "Испания · Ла Лига",       src: "espn" },
-  { id: "ita.1",          short: "Серия A",     name: "Италия · Серия A",        src: "espn" },
-  { id: "ger.1",          short: "Бундеслига",  name: "Германия · Бундеслига",   src: "espn" },
-  { id: "fra.1",          short: "Лига 1",      name: "Франция · Лига 1",        src: "espn" },
-  { id: "ned.1",          short: "Эредивизи",   name: "Нидерланды · Эредивизи",  src: "espn" },
-  { id: "por.1",          short: "Португалия",  name: "Португалия · Примейра",   src: "espn" },
+  { id: "eng.1",          short: "АПЛ",         name: "Англия · Премьер-лига",   src: "espn", tsdb: "4328" },
+  { id: "esp.1",          short: "Ла Лига",     name: "Испания · Ла Лига",       src: "espn", tsdb: "4335" },
+  { id: "ita.1",          short: "Серия A",     name: "Италия · Серия A",        src: "espn", tsdb: "4332" },
+  { id: "ger.1",          short: "Бундеслига",  name: "Германия · Бундеслига",   src: "espn", tsdb: "4331" },
+  { id: "fra.1",          short: "Лига 1",      name: "Франция · Лига 1",        src: "espn", tsdb: "4334" },
+  { id: "ned.1",          short: "Эредивизи",   name: "Нидерланды · Эредивизи",  src: "espn", tsdb: "4337" },
+  { id: "por.1",          short: "Португалия",  name: "Португалия · Примейра",   src: "espn", tsdb: "4344" },
 ];
 
 const state = {
@@ -173,18 +177,57 @@ const haptic = () => { try { tg?.HapticFeedback?.selectionChanged(); } catch (_)
 // ---------- загрузка: общий формат матча ----------
 // { id, time: Date, state: "pre"|"in"|"post", label, home:{name,logo,score}, away:{...}, venue, events:[{min,icon,who,note,side}] }
 const cache = new Map();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Прошедшие дни больше не меняются — храним их на телефоне, чтобы не зависеть от сети
+const STORE = "fs_days_v1";
+const store = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (_) { return {}; } })();
+function storePut(url, data) {
+  store[url] = { t: Date.now(), data };
+  const keys = Object.keys(store).sort((a, b) => store[b].t - store[a].t);
+  keys.slice(120).forEach(k => delete store[k]);
+  try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (_) {}
+}
+
+// Запрос с таймаутом и повторами
 async function getJSON(url) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.t < 30000) return hit.data;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(r.status);
-  const data = await r.json();
-  cache.set(url, { t: Date.now(), data });
-  return data;
+  if (store[url]) return store[url].data;
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(700 * attempt);
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const data = await r.json();
+      cache.set(url, { t: Date.now(), data });
+      return data;
+    } catch (e) { lastErr = e; } finally { clearTimeout(to); }
+  }
+  throw lastErr;
+}
+
+// День считается «закрытым», если он прошёл и все матчи завершены
+const isFinal = (day, events, done) => events.length > 0 && (day < dayDate(-1) || (day < dayDate(0) && events.every(done)));
+
+async function loadLeague(league, day) {
+  if (league.src === "tsdb") return loadTsdb(league, day);
+  try {
+    return await loadEspn(league, day);
+  } catch (e) {
+    // ESPN не ответил — пробуем запасной источник
+    if (league.tsdb) return loadTsdb(league, day);
+    throw e;
+  }
 }
 
 async function loadEspn(league, day) {
-  const d = await getJSON(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.id}/scoreboard?dates=${ymd(day)}`);
+  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.id}/scoreboard?dates=${ymd(day)}`;
+  const d = await getJSON(url);
+  if (isFinal(day, d.events || [], e => e.status?.type?.state === "post")) storePut(url, d);
   const logo = d.leagues?.[0]?.logos?.[0]?.href;
   const matches = (d.events || []).map(e => {
     const c = e.competitions[0];
@@ -215,8 +258,10 @@ async function loadEspn(league, day) {
 const TSDB_LIVE = ["1H", "2H", "HT", "ET", "BT", "P", "LIVE", "INT"];
 const TSDB_DONE = ["FT", "AET", "PEN", "AP", "Match Finished", "AWD", "WO"];
 async function loadTsdb(league, day) {
-  const d = await getJSON(`https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${ymd(day, "-")}&l=${league.tsdb}`);
+  const url = `https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${ymd(day, "-")}&l=${league.tsdb}`;
+  const d = await getJSON(url);
   const list = d.events || [];
+  if (isFinal(day, list, e => TSDB_DONE.includes(e.strStatus))) storePut(url, d);
   const matches = list.map(e => {
     const s = e.strStatus || "NS";
     const state = TSDB_LIVE.includes(s) ? "in" : TSDB_DONE.includes(s) ? "post" : "pre";
@@ -314,13 +359,14 @@ async function load(silent) {
 
   const day = dayDate(state.day);
   const list = (state.filter === "all" || state.filter === "live") ? LEAGUES : LEAGUES.filter(l => l.id === state.filter);
-  const res = await Promise.allSettled(list.map(l => l.src === "tsdb" ? loadTsdb(l, day) : loadEspn(l, day)));
+  const res = await Promise.allSettled(list.map(l => loadLeague(l, day)));
   if (my !== seq) return;
   btn.classList.remove("spin");
 
   let failed = 0, anyLive = false, html = "";
+  const failedNames = [];
   res.forEach((r, i) => {
-    if (r.status !== "fulfilled") { failed++; return; }
+    if (r.status !== "fulfilled") { failed++; failedNames.push(list[i].short); return; }
     let ms = r.value.matches.sort((a, b) => a.time - b.time);
     if (ms.some(m => m.state === "in")) anyLive = true;
     if (state.filter === "live") ms = ms.filter(m => m.state === "in");
@@ -331,7 +377,9 @@ async function load(silent) {
       </section>`;
   });
 
-  if (html) main.innerHTML = html;
+  const warn = failed && failed < list.length
+    ? `<div class="warn">⚠️ Не загрузилось: ${esc(failedNames.join(", "))}<button onclick="cache.clear();load()">Повторить</button></div>` : "";
+  if (html || warn) main.innerHTML = warn + html;
   else if (failed === list.length) main.innerHTML = `<div class="msg"><span class="big">📡</span>Нет связи с сервером<br><button onclick="cache.clear();load()">Повторить</button></div>`;
   else if (state.filter === "live") main.innerHTML = `<div class="msg"><span class="big">⏸</span>Сейчас нет матчей в прямом эфире</div>`;
   else main.innerHTML = `<div class="msg"><span class="big">⚽</span>В этот день матчей нет<br>Выберите другую дату</div>`;
