@@ -2,274 +2,365 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Football Score — результаты и ближайшие матчи</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<title>Football Score</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #0f1412; --panel: #171e1b; --panel2: #1e2723; --line: #2a3530;
-    --text: #e8efe9; --muted: #8fa198; --accent: #3ddc84; --live: #ff4d4f;
+    --bg: #0a0a0a;
+    --card: #151515;
+    --card2: #1c1c1c;
+    --line: #262626;
+    --text: #f5f5f5;
+    --muted: #8c8c8c;
+    --orange: #ff7a00;
+    --orange2: #ffa040;
+    --orange-dim: #2a1800;
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding-top: var(--tg-content-safe-area-inset-top, 0px); -webkit-tap-highlight-color: transparent; background: var(--bg); color: var(--text);
-    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; background: rgba(15,20,18,.95);
-    backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
-  .top { display: flex; align-items: center; gap: 12px; padding: 14px 0 10px; }
-  .logo { font-weight: 800; font-size: 20px; letter-spacing: .3px; }
-  .logo span { color: var(--accent); }
-  .upd { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
-  .upd button { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
-    border-radius: 8px; padding: 4px 10px; cursor: pointer; margin-left: 6px; font: inherit; }
-  .days { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: none; }
-  .days::-webkit-scrollbar { display: none; }
-  .day { flex: 0 0 auto; min-width: 64px; text-align: center; padding: 6px 8px; border-radius: 10px;
-    background: var(--panel); border: 1px solid var(--line); color: var(--muted); cursor: pointer;
-    font: inherit; font-size: 12px; }
-  .day b { display: block; font-size: 15px; color: var(--text); }
-  .day.on { background: var(--accent); border-color: var(--accent); color: #062312; }
-  .day.on b { color: #062312; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 12px; }
-  .chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
-    color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; }
-  .chip.on { color: var(--text); border-color: var(--accent); background: #1d3326; }
-  main { padding: 16px 0 60px; }
-  .league { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    margin-bottom: 14px; overflow: hidden; }
-  .lhead { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel2);
-    font-weight: 700; font-size: 14px; }
-  .lhead img { width: 22px; height: 22px; object-fit: contain; }
-  .lhead small { margin-left: auto; color: var(--muted); font-weight: 400; }
-  .match { display: grid; grid-template-columns: 64px 1fr 60px 1fr; align-items: center; gap: 8px;
-    padding: 11px 14px; border-top: 1px solid var(--line); cursor: pointer; }
-  .match:hover { background: #1b2420; }
-  .st { font-size: 12px; color: var(--muted); }
-  .st.live { color: var(--live); font-weight: 700; }
-  .st.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--live); margin-right: 5px; animation: pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity: .2; } }
-  .team { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .team.home { justify-content: flex-end; text-align: right; }
-  .team img { width: 24px; height: 24px; object-fit: contain; flex: 0 0 auto; }
-  .team span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .team.win span { font-weight: 700; }
-  .score { text-align: center; font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
-  .score.pre { font-weight: 600; font-size: 14px; color: var(--muted); }
-  .score.live { color: var(--live); }
-  .details { display: none; padding: 4px 14px 12px 86px; font-size: 13px; color: var(--muted);
-    border-top: 1px dashed var(--line); }
-  .details.open { display: block; }
-  .ev { padding: 2px 0; }
-  .ev b { color: var(--text); font-weight: 600; }
-  .empty, .err { text-align: center; color: var(--muted); padding: 50px 10px; }
-  .err { color: #ffb4b4; }
-  .loader { text-align: center; color: var(--muted); padding: 50px; }
-  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 0 0 30px; }
-  @media (max-width: 520px) {
-    .match { grid-template-columns: 50px 1fr 46px 1fr; padding: 10px; gap: 6px; font-size: 13px; }
-    .team img { width: 20px; height: 20px; }
-    .details { padding-left: 14px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-top: var(--tg-content-safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+
+  /* ---------- шапка ---------- */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  .bar { display: flex; align-items: center; padding: 12px 16px 8px; }
+  .brand { font-weight: 900; font-size: 20px; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
+  .brand i {
+    width: 26px; height: 26px; border-radius: 50%; background: var(--orange);
+    display: grid; place-items: center; font-style: normal; font-size: 15px; color: #000;
+  }
+  .brand b { color: var(--orange); }
+  .refresh {
+    margin-left: auto; width: 40px; height: 40px; border-radius: 12px;
+    background: var(--card); color: var(--orange); font-size: 20px;
+    display: grid; place-items: center;
+  }
+  .refresh.spin span { display: inline-block; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .scroller { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 10px; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .scroller::-webkit-scrollbar { display: none; }
+
+  .day {
+    flex: 0 0 auto; width: 62px; height: 58px; border-radius: 14px;
+    background: var(--card); color: var(--muted); font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    scroll-snap-align: center;
+  }
+  .day b { font-size: 18px; color: var(--text); font-weight: 700; }
+  .day.on { background: var(--orange); color: #000; }
+  .day.on b { color: #000; }
+
+  .chip {
+    flex: 0 0 auto; height: 38px; padding: 0 16px; border-radius: 19px;
+    background: var(--card); color: var(--muted); font-size: 15px; font-weight: 600;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .chip.on { background: var(--orange-dim); color: var(--orange); border-color: var(--orange); }
+  .chip.live.has::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); margin-right: 6px; animation: pulse 1.2s infinite; }
+
+  /* ---------- список ---------- */
+  main { padding: 12px 12px 40px; }
+  .league { margin-bottom: 18px; }
+  .lname {
+    display: flex; align-items: center; gap: 10px;
+    padding: 4px 6px 8px; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--orange);
+  }
+  .lname img { width: 20px; height: 20px; object-fit: contain; }
+  .lname::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .cards { background: var(--card); border-radius: 16px; overflow: hidden; }
+
+  .m { display: block; width: 100%; text-align: left; border-top: 1px solid var(--line); }
+  .m:first-child { border-top: 0; }
+  .row { display: grid; grid-template-columns: 58px 1fr 34px; align-items: center; gap: 10px; padding: 12px 14px; min-height: 72px; }
+  .m:active .row { background: var(--card2); }
+
+  .st { font-size: 14px; font-weight: 700; color: var(--text); text-align: center; line-height: 1.2; }
+  .st small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+  .st.live { color: #000; background: var(--orange); border-radius: 8px; padding: 5px 2px; font-size: 13px; }
+  .st.live small { color: #000; opacity: .7; }
+  .st.done { color: var(--muted); font-weight: 600; font-size: 13px; }
+
+  .teams, .scores { display: flex; flex-direction: column; gap: 8px; }
+  .t { display: flex; align-items: center; gap: 10px; min-width: 0; height: 24px; }
+  .t img, .t .ph { width: 22px; height: 22px; object-fit: contain; flex: 0 0 auto; }
+  .t .ph { border-radius: 50%; background: var(--line); }
+  .t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+  .t.lose span { color: var(--muted); }
+  .t.win span { font-weight: 700; }
+  .scores b { height: 24px; display: grid; place-items: center end; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .scores b.lose { color: var(--muted); font-weight: 600; }
+  .scores.live b { color: var(--orange); }
+
+  .info { display: none; padding: 0 14px 14px 82px; font-size: 14px; color: var(--muted); }
+  .m.open .info { display: block; }
+  .info div { padding: 3px 0; }
+  .info b { color: var(--text); font-weight: 600; }
+  .info .min { color: var(--orange); font-weight: 700; display: inline-block; min-width: 38px; }
+
+  .msg { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 16px; }
+  .msg .big { font-size: 44px; display: block; margin-bottom: 10px; }
+  .msg button { margin-top: 16px; background: var(--orange); color: #000; font-weight: 700; padding: 12px 22px; border-radius: 12px; }
+
+  .skel { height: 72px; border-top: 1px solid var(--line); background: linear-gradient(90deg, var(--card) 0%, var(--card2) 50%, var(--card) 100%); background-size: 200% 100%; animation: sh 1.2s infinite; }
+  .skel:first-child { border-top: 0; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  footer { text-align: center; color: #555; font-size: 12px; padding: 0 16px 24px; }
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
-    <div class="top">
-      <div class="logo">⚽ Football <span>Score</span></div>
-      <div class="upd"><span id="upd"></span><button id="refresh" title="Обновить">↻</button></div>
+    <div class="bar">
+      <div class="brand"><i>⚽</i>FOOTBALL <b>SCORE</b></div>
+      <button class="refresh" id="refresh" aria-label="Обновить"><span>↻</span></button>
     </div>
-    <div class="days" id="days"></div>
-    <div class="chips" id="chips"></div>
+    <div class="scroller" id="days"></div>
+    <div class="scroller" id="chips"></div>
   </div>
 </header>
-<main class="wrap" id="main"><div class="loader">Загрузка матчей…</div></main>
-<footer>Данные: ESPN · время показано по вашему часовому поясу · во время live-матчей обновление каждые 30 сек</footer>
+<main class="wrap" id="main"></main>
+<footer id="foot"></footer>
 
 <script>
+// ---------- лиги ----------
+// src: "espn" — ESPN, "tsdb" — TheSportsDB (там есть украинская лига)
 const LEAGUES = [
-  { id: "uefa.champions", name: "Лига чемпионов" },
-  { id: "uefa.europa",    name: "Лига Европы" },
-  { id: "eng.1",          name: "Англия · АПЛ" },
-  { id: "esp.1",          name: "Испания · Ла Лига" },
-  { id: "ita.1",          name: "Италия · Серия A" },
-  { id: "ger.1",          name: "Германия · Бундеслига" },
-  { id: "fra.1",          name: "Франция · Лига 1" },
-  { id: "rus.1",          name: "Россия · РПЛ" },
-  { id: "ned.1",          name: "Нидерланды · Эредивизи" },
-  { id: "por.1",          name: "Португалия · Примейра" },
+  { id: "uefa.champions", short: "ЛЧ",          name: "Лига чемпионов",          src: "espn" },
+  { id: "uefa.europa",    short: "ЛЕ",          name: "Лига Европы",             src: "espn" },
+  { id: "ukr",            short: "УПЛ",         name: "Украина · Премьер-лига",  src: "tsdb", tsdb: "4354" },
+  { id: "eng.1",          short: "АПЛ",         name: "Англия · Премьер-лига",   src: "espn" },
+  { id: "esp.1",          short: "Ла Лига",     name: "Испания · Ла Лига",       src: "espn" },
+  { id: "ita.1",          short: "Серия A",     name: "Италия · Серия A",        src: "espn" },
+  { id: "ger.1",          short: "Бундеслига",  name: "Германия · Бундеслига",   src: "espn" },
+  { id: "fra.1",          short: "Лига 1",      name: "Франция · Лига 1",        src: "espn" },
+  { id: "ned.1",          short: "Эредивизи",   name: "Нидерланды · Эредивизи",  src: "espn" },
+  { id: "por.1",          short: "Португалия",  name: "Португалия · Примейра",   src: "espn" },
 ];
-const API = id => `https://site.api.espn.com/apis/site/v2/sports/soccer/${id}/scoreboard`;
 
 const state = {
-  day: 0, // смещение от сегодня
-  filter: localStorage.getItem("fs_filter") || "all",
+  day: 0,
+  filter: localStorage.getItem("fs_filter2") || "all",
   open: new Set(),
   timer: null,
 };
+if (state.filter !== "all" && state.filter !== "live" && !LEAGUES.some(l => l.id === state.filter)) state.filter = "all";
 
+// ---------- утилиты ----------
 const pad = n => String(n).padStart(2, "0");
 const dayDate = off => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + off); return d; };
-const ymd = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
-const sameDay = (a, b) => a.toDateString() === b.toDateString();
+const ymd = (d, sep = "") => `${d.getFullYear()}${sep}${pad(d.getMonth() + 1)}${sep}${pad(d.getDate())}`;
+const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tg = window.Telegram?.WebApp;
+const haptic = () => { try { tg?.HapticFeedback?.selectionChanged(); } catch (_) {} };
 
+// ---------- загрузка: общий формат матча ----------
+// { id, time: Date, state: "pre"|"in"|"post", label, home:{name,logo,score}, away:{...}, venue, events:[{min,icon,who,note,side}] }
+const cache = new Map();
+async function getJSON(url) {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.t < 30000) return hit.data;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status);
+  const data = await r.json();
+  cache.set(url, { t: Date.now(), data });
+  return data;
+}
+
+async function loadEspn(league, day) {
+  const d = await getJSON(`https://site.api.espn.com/apis/site/v2/sports/soccer/${league.id}/scoreboard?dates=${ymd(day)}`);
+  const logo = d.leagues?.[0]?.logos?.[0]?.href;
+  const matches = (d.events || []).map(e => {
+    const c = e.competitions[0];
+    const h = c.competitors.find(x => x.homeAway === "home") || c.competitors[0];
+    const a = c.competitors.find(x => x.homeAway === "away") || c.competitors[1];
+    const st = e.status.type;
+    let label = "";
+    if (st.state === "in") label = st.name === "STATUS_HALFTIME" ? "Пер." : (e.status.displayClock || "LIVE");
+    if (st.name === "STATUS_POSTPONED") label = "Перенос";
+    if (st.name === "STATUS_CANCELED") label = "Отмена";
+    const events = (c.details || []).filter(x => x.scoringPlay || x.redCard).map(x => ({
+      min: x.clock?.displayValue || "",
+      icon: x.redCard ? "🟥" : "⚽",
+      who: x.athletesInvolved?.[0]?.displayName || "",
+      note: x.ownGoal ? "автогол" : x.penaltyKick ? "пенальти" : "",
+      side: x.team?.id === h.team.id ? "home" : "away",
+    }));
+    return {
+      id: "e" + e.id, time: new Date(e.date), state: st.state, label,
+      home: { name: h.team.displayName, logo: h.team.logo, score: h.score },
+      away: { name: a.team.displayName, logo: a.team.logo, score: a.score },
+      venue: c.venue?.fullName, events,
+    };
+  });
+  return { logo, matches };
+}
+
+const TSDB_LIVE = ["1H", "2H", "HT", "ET", "BT", "P", "LIVE", "INT"];
+const TSDB_DONE = ["FT", "AET", "PEN", "AP", "Match Finished", "AWD", "WO"];
+async function loadTsdb(league, day) {
+  const d = await getJSON(`https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${ymd(day, "-")}&l=${league.tsdb}`);
+  const list = d.events || [];
+  const matches = list.map(e => {
+    const s = e.strStatus || "NS";
+    const state = TSDB_LIVE.includes(s) ? "in" : TSDB_DONE.includes(s) ? "post" : "pre";
+    let label = "";
+    if (state === "in") label = s === "HT" ? "Пер." : (e.strProgress ? e.strProgress + "'" : "LIVE");
+    if (s === "PST" || e.strPostponed === "yes") label = "Перенос";
+    if (s === "CANC") label = "Отмена";
+    return {
+      id: "t" + e.idEvent,
+      time: new Date((e.strTimestamp || `${e.dateEvent}T${e.strTime || "00:00:00"}`) + "Z"),
+      state, label,
+      home: { name: e.strHomeTeam, logo: e.strHomeTeamBadge, score: e.intHomeScore },
+      away: { name: e.strAwayTeam, logo: e.strAwayTeamBadge, score: e.intAwayScore },
+      venue: e.strVenue, events: [],
+    };
+  });
+  return { logo: list[0]?.strLeagueBadge, matches };
+}
+
+// ---------- отрисовка ----------
 function renderDays() {
   const el = document.getElementById("days");
   el.innerHTML = "";
   for (let off = -7; off <= 7; off++) {
     const d = dayDate(off);
-    const label = off === 0 ? "Сегодня" : off === -1 ? "Вчера" : off === 1 ? "Завтра" : WD[d.getDay()];
+    const top = off === 0 ? "Сегодня" : off === -1 ? "Вчера" : off === 1 ? "Завтра" : WD[d.getDay()];
     const b = document.createElement("button");
     b.className = "day" + (off === state.day ? " on" : "");
-    b.innerHTML = `${label}<b>${pad(d.getDate())}.${pad(d.getMonth() + 1)}</b>`;
-    b.onclick = () => { state.day = off; state.open.clear(); renderDays(); load(); };
+    b.innerHTML = `${top}<b>${d.getDate()}</b>`;
+    b.onclick = () => { haptic(); state.day = off; state.open.clear(); renderDays(); load(); };
     el.appendChild(b);
-    if (off === state.day) setTimeout(() => b.scrollIntoView({ inline: "center", block: "nearest" }), 0);
+    if (off === state.day) requestAnimationFrame(() => b.scrollIntoView({ inline: "center", block: "nearest" }));
   }
 }
 
-function renderChips() {
+function renderChips(hasLive) {
   const el = document.getElementById("chips");
-  const all = [{ id: "all", name: "Все лиги" }, ...LEAGUES];
+  const items = [{ id: "all", short: "Все" }, { id: "live", short: "Live" }, ...LEAGUES];
   el.innerHTML = "";
-  for (const l of all) {
+  for (const l of items) {
     const b = document.createElement("button");
-    b.className = "chip" + (state.filter === l.id ? " on" : "");
-    b.textContent = l.name;
-    b.onclick = () => { state.filter = l.id; localStorage.setItem("fs_filter", l.id); renderChips(); load(); };
+    b.className = "chip" + (state.filter === l.id ? " on" : "") + (l.id === "live" ? " live" + (hasLive ? " has" : "") : "");
+    b.textContent = l.short;
+    b.onclick = () => {
+      haptic();
+      state.filter = l.id; localStorage.setItem("fs_filter2", l.id);
+      renderChips(hasLive); load();
+    };
     el.appendChild(b);
   }
 }
 
-// Кеш ответов на 30 сек, чтобы переключение не дёргало API лишний раз
-const cache = new Map();
-async function fetchLeague(id, date) {
-  const key = id + date;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.t < 30000) return hit.data;
-  const r = await fetch(`${API(id)}?dates=${date}`);
-  if (!r.ok) throw new Error(r.status);
-  const data = await r.json();
-  cache.set(key, { t: Date.now(), data });
-  return data;
+function skeleton() {
+  return `<div class="league"><div class="cards">${'<div class="skel"></div>'.repeat(5)}</div></div>`;
 }
 
-let loadSeq = 0;
+function renderMatch(m) {
+  const done = m.state === "post";
+  const live = m.state === "in";
+  const hs = Number(m.home.score), as = Number(m.away.score);
+  const hasScore = (live || done) && m.home.score != null && m.home.score !== "";
+  const hRes = done && hasScore ? (hs > as ? "win" : hs < as ? "lose" : "") : "";
+  const aRes = done && hasScore ? (as > hs ? "win" : as < hs ? "lose" : "") : "";
+
+  let st;
+  if (m.label === "Перенос" || m.label === "Отмена") st = `<div class="st done">${m.label}</div>`;
+  else if (live) st = `<div class="st live">${esc(m.label)}<small>LIVE</small></div>`;
+  else if (done) st = `<div class="st done">Матч<br>окончен</div>`;
+  else st = `<div class="st">${hhmm(m.time)}</div>`;
+
+  const team = (t, res) => `<div class="t ${res}">${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy">` : `<span class="ph"></span>`}<span>${esc(t.name)}</span></div>`;
+  const scores = hasScore
+    ? `<div class="scores${live ? " live" : ""}"><b class="${hRes}">${esc(m.home.score)}</b><b class="${aRes}">${esc(m.away.score)}</b></div>`
+    : `<div class="scores"></div>`;
+
+  const info = m.events.map(e =>
+    `<div><span class="min">${esc(e.min)}</span>${e.icon} <b>${esc(e.who)}</b>${e.note ? ` (${e.note})` : ""} · ${esc((e.side === "home" ? m.home : m.away).name)}</div>`);
+  if (m.state !== "pre") info.push(`<div>🕒 Начало в ${hhmm(m.time)}</div>`);
+  if (m.venue) info.push(`<div>🏟 ${esc(m.venue)}</div>`);
+
+  return `<button class="m${state.open.has(m.id) ? " open" : ""}" data-id="${esc(m.id)}">
+      <div class="row">${st}<div class="teams">${team(m.home, hRes)}${team(m.away, aRes)}</div>${scores}</div>
+      ${info.length ? `<div class="info">${info.join("")}</div>` : ""}
+    </button>`;
+}
+
+// ---------- главный цикл ----------
+let seq = 0;
 async function load(silent) {
-  const seq = ++loadSeq;
+  const my = ++seq;
   const main = document.getElementById("main");
-  if (!silent) main.innerHTML = `<div class="loader">Загрузка матчей…</div>`;
-  const date = ymd(dayDate(state.day));
-  const list = state.filter === "all" ? LEAGUES : LEAGUES.filter(l => l.id === state.filter);
-  const results = await Promise.allSettled(list.map(l => fetchLeague(l.id, date)));
-  if (seq !== loadSeq) return; // пользователь уже выбрал другой день
+  const btn = document.getElementById("refresh");
+  btn.classList.add("spin");
+  if (!silent) main.innerHTML = skeleton();
 
-  const blocks = [];
-  let failed = 0, anyLive = false;
-  results.forEach((res, i) => {
-    if (res.status !== "fulfilled") { failed++; return; }
-    const events = (res.value.events || []).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
-    if (!events.length) return;
-    if (events.some(e => e.status.type.state === "in")) anyLive = true;
-    const logo = res.value.leagues?.[0]?.logos?.[0]?.href;
-    blocks.push(renderLeague(list[i], logo, events));
+  const day = dayDate(state.day);
+  const list = (state.filter === "all" || state.filter === "live") ? LEAGUES : LEAGUES.filter(l => l.id === state.filter);
+  const res = await Promise.allSettled(list.map(l => l.src === "tsdb" ? loadTsdb(l, day) : loadEspn(l, day)));
+  if (my !== seq) return;
+  btn.classList.remove("spin");
+
+  let failed = 0, anyLive = false, html = "";
+  res.forEach((r, i) => {
+    if (r.status !== "fulfilled") { failed++; return; }
+    let ms = r.value.matches.sort((a, b) => a.time - b.time);
+    if (ms.some(m => m.state === "in")) anyLive = true;
+    if (state.filter === "live") ms = ms.filter(m => m.state === "in");
+    if (!ms.length) return;
+    html += `<section class="league">
+        <div class="lname">${r.value.logo ? `<img src="${esc(r.value.logo)}" alt="">` : ""}${esc(list[i].name)}</div>
+        <div class="cards">${ms.map(renderMatch).join("")}</div>
+      </section>`;
   });
 
-  if (blocks.length) main.innerHTML = blocks.join("");
-  else if (failed === list.length) main.innerHTML = `<div class="err">Не удалось загрузить данные. Проверьте интернет и нажмите ↻</div>`;
-  else main.innerHTML = `<div class="empty">В этот день матчей нет 🙂<br>Выберите другую дату.</div>`;
+  if (html) main.innerHTML = html;
+  else if (failed === list.length) main.innerHTML = `<div class="msg"><span class="big">📡</span>Нет связи с сервером<br><button onclick="cache.clear();load()">Повторить</button></div>`;
+  else if (state.filter === "live") main.innerHTML = `<div class="msg"><span class="big">⏸</span>Сейчас нет матчей в прямом эфире</div>`;
+  else main.innerHTML = `<div class="msg"><span class="big">⚽</span>В этот день матчей нет<br>Выберите другую дату</div>`;
 
-  main.querySelectorAll(".match").forEach(m => m.onclick = () => {
-    const id = m.dataset.id;
-    const det = document.getElementById("d" + id);
-    if (!det) return;
-    det.classList.toggle("open");
-    det.classList.contains("open") ? state.open.add(id) : state.open.delete(id);
+  main.querySelectorAll(".m").forEach(el => el.onclick = () => {
+    if (!el.querySelector(".info")) return;
+    haptic();
+    el.classList.toggle("open");
+    el.classList.contains("open") ? state.open.add(el.dataset.id) : state.open.delete(el.dataset.id);
   });
 
-  const now = new Date();
-  document.getElementById("upd").textContent = `Обновлено ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  if (state.filter === "all" || state.filter === "live") renderChips(anyLive);
+  document.getElementById("foot").textContent = `Обновлено в ${hhmm(new Date())} · время по вашему часовому поясу`;
 
   clearTimeout(state.timer);
-  // live — каждые 30 сек, иначе раз в 5 минут
   state.timer = setTimeout(() => { cache.clear(); load(true); }, anyLive ? 30000 : 300000);
 }
 
-function renderLeague(league, logo, events) {
-  return `<section class="league">
-    <div class="lhead">${logo ? `<img src="${esc(logo)}" alt="">` : ""}${esc(league.name)}<small>${events.length} ${plural(events.length)}</small></div>
-    ${events.map(renderMatch).join("")}
-  </section>`;
-}
-const plural = n => (n % 10 === 1 && n % 100 !== 11) ? "матч" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? "матча" : "матчей";
-
-function renderMatch(e) {
-  const c = e.competitions[0];
-  const home = c.competitors.find(x => x.homeAway === "home") || c.competitors[0];
-  const away = c.competitors.find(x => x.homeAway === "away") || c.competitors[1];
-  const st = e.status.type;
-  const t = new Date(e.date);
-  const time = `${pad(t.getHours())}:${pad(t.getMinutes())}`;
-
-  let stText, stCls = "", scoreHtml, scoreCls = "";
-  if (st.state === "pre") {
-    stText = st.name === "STATUS_POSTPONED" ? "Перенесён" : st.name === "STATUS_CANCELED" ? "Отменён" : "Начало";
-    scoreHtml = time; scoreCls = "pre";
-  } else if (st.state === "in") {
-    stText = st.name === "STATUS_HALFTIME" ? "Перерыв" : (e.status.displayClock || "LIVE");
-    stCls = "live"; scoreCls = "live";
-    scoreHtml = `${home.score ?? 0} : ${away.score ?? 0}`;
-  } else {
-    stText = st.shortDetail === "FT" ? "Завершён" : (st.shortDetail || "Завершён");
-    scoreHtml = `${home.score ?? "-"} : ${away.score ?? "-"}`;
-  }
-  if (st.state === "pre" && stText !== "Начало") scoreHtml = "—";
-
-  const team = (x, side) => `<div class="team ${side}${x.winner ? " win" : ""}">
-      ${side === "home" ? `<span>${esc(x.team.displayName)}</span>` : ""}
-      ${x.team.logo ? `<img src="${esc(x.team.logo)}" alt="" loading="lazy">` : ""}
-      ${side === "away" ? `<span>${esc(x.team.displayName)}</span>` : ""}
-    </div>`;
-
-  // Подробности: голы, красные карточки, стадион
-  const evs = (c.details || []).filter(d => d.scoringPlay || d.redCard).map(d => {
-    const who = d.athletesInvolved?.[0]?.displayName || "";
-    const side = d.team?.id === home.team.id ? home.team.shortDisplayName || home.team.displayName : away.team.shortDisplayName || away.team.displayName;
-    const icon = d.redCard ? "🟥" : "⚽";
-    const extra = d.ownGoal ? " (автогол)" : d.penaltyKick ? " (пенальти)" : "";
-    return `<div class="ev">${d.clock?.displayValue || ""} ${icon} <b>${esc(who)}</b>${extra} — ${esc(side)}</div>`;
-  });
-  const info = [];
-  if (st.state !== "pre") info.push(`Начало: ${time}`);
-  if (c.venue?.fullName) info.push(`Стадион: ${esc(c.venue.fullName)}${c.venue.address?.city ? ", " + esc(c.venue.address.city) : ""}`);
-  const detailsHtml = evs.join("") + (info.length ? `<div class="ev">${info.join(" · ")}</div>` : "");
-
-  const open = state.open.has(e.id) ? " open" : "";
-  return `<div class="match" data-id="${esc(e.id)}">
-      <div class="st ${stCls}">${esc(stText)}</div>
-      ${team(home, "home")}
-      <div class="score ${scoreCls}">${esc(scoreHtml)}</div>
-      ${team(away, "away")}
-    </div>
-    ${detailsHtml ? `<div class="details${open}" id="d${esc(e.id)}">${detailsHtml}</div>` : ""}`;
-}
-
-document.getElementById("refresh").onclick = () => { cache.clear(); load(); };
-// Telegram Mini App
-const tg = window.Telegram?.WebApp;
-if (tg && tg.initData !== undefined) {
+// ---------- Telegram Mini App ----------
+if (tg) {
   tg.ready();
   tg.expand();
-  try { tg.setHeaderColor("#0f1412"); tg.setBackgroundColor("#0f1412"); } catch (_) {}
-  document.addEventListener("click", e => {
-    if (e.target.closest(".day, .chip, .match, #refresh")) tg.HapticFeedback?.selectionChanged();
-  });
+  try { tg.setHeaderColor("#0a0a0a"); tg.setBackgroundColor("#0a0a0a"); tg.setBottomBarColor?.("#0a0a0a"); } catch (_) {}
+  try { tg.disableVerticalSwipes?.(); } catch (_) {}
 }
+
+document.getElementById("refresh").onclick = () => { haptic(); cache.clear(); load(); };
 renderDays();
-renderChips();
+renderChips(false);
 load();
 </script>
 </body>
